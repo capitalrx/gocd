@@ -15,7 +15,7 @@
  */
 package com.thoughtworks.go.util;
 
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.xml.sax.SAXParseException;
 import org.xml.sax.helpers.DefaultHandler;
 
@@ -24,6 +24,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import static org.apache.commons.lang3.StringUtils.capitalize;
+import static org.apache.commons.lang3.StringUtils.splitByCharacterTypeCamelCase;
 
 public class XsdErrorTranslator extends DefaultHandler {
     private boolean validationError = false;
@@ -94,6 +97,14 @@ public class XsdErrorTranslator extends DefaultHandler {
         errorMapping.add(new MappingEntry(pattern, replacement, transforms));
     }
 
+    public static String humanize(String s) {
+        String[] words = splitByCharacterTypeCamelCase(s);
+        for (int i = 0; i < words.length; i++) {
+            words[i] = words[i].toLowerCase();
+        }
+        return String.join(" ", words);
+    }
+
     private static class MappingEntry {
         public final Pattern pattern;
         public final String replacement;
@@ -125,13 +136,13 @@ public class XsdErrorTranslator extends DefaultHandler {
             for (int i = 0, transformsLength = transforms.length; i < transformsLength; i++) {
                 int transform = transforms[i];
                 if ((transform & HUMANIZE) != 0) {
-                    args[i] = StringUtil.humanize(args[i]);
+                    args[i] = humanize(args[i]);
                 }
                 if ((transform & CAPITALIZE) != 0) {
-                    args[i] = StringUtils.capitalize(args[i]);
+                    args[i] = capitalize(args[i]);
                 }
                 if ((transform & REMOVE_TYPE_SUFFIX) != 0) {
-                    args[i] = StringUtils.replace(args[i], " type", "");
+                    args[i] = Strings.CS.replace(args[i], " type", "");
                 }
             }
             return args;

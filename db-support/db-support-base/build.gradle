@@ -16,17 +16,11 @@
 
 dependencies {
   implementation project.deps.commonsDbcp
-  api project.deps.commonsLang3
-  api project.deps.ztExec
-  api(project.deps.apacheAnt) {
-    transitive = false
+  if (project.deps.commonsDbcp) {
+    runtimeOnly project.deps.slf4jJcl // Allow commons-logging replacement
   }
 
   annotationProcessor project.deps.lombok
   compileOnly project.deps.lombok
-
-  testImplementation project.deps.junit5Api
-  testRuntimeOnly project.deps.junit5Engine
-  testImplementation project.deps.assertJ
 }
 

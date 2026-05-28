@@ -16,7 +16,6 @@
 package com.thoughtworks.go.server.initializers;
 
 import com.thoughtworks.go.config.CachedGoConfig;
-import com.thoughtworks.go.config.ConfigCipherUpdater;
 import com.thoughtworks.go.config.InvalidConfigMessageRemover;
 import com.thoughtworks.go.config.migration.AgentXmlToDBMigration;
 import com.thoughtworks.go.config.registry.ConfigElementImplementationRegistrar;
@@ -73,12 +72,10 @@ public class ApplicationInitializer implements ApplicationListener<ContextRefres
     @Autowired private ArtifactsService artifactsService;
     @Autowired private ConsoleService consoleService;
     @Autowired private ConfigElementImplementationRegistrar configElementImplementationRegistrar;
-    @Autowired private ConfigCipherUpdater configCipherUpdater;
     @Autowired private RailsAssetsService railsAssetsService;
     @Autowired private FeatureToggleService featureToggleService;
     @Autowired private CcTrayActivityListener ccTrayActivityListener;
     @Autowired private GoDashboardActivityListener dashboardActivityListener;
-    @Autowired private ServerVersionInfoManager serverVersionInfoManager;
     @Autowired private EntityHashingService entityHashingService;
     @Autowired private DependencyMaterialUpdateNotifier dependencyMaterialUpdateNotifier;
     @Autowired private SCMMaterialSource scmMaterialSource;
@@ -104,7 +101,6 @@ public class ApplicationInitializer implements ApplicationListener<ContextRefres
             pluginsZip.create();
             //config
 
-            configCipherUpdater.migrate(); // Should be done before configs get loaded
             configElementImplementationRegistrar.initialize();
             configRepository.initialize();
 
@@ -146,7 +142,6 @@ public class ApplicationInitializer implements ApplicationListener<ContextRefres
             ServletHelper.init();
             // initialize static accessors
             Toggles.initializeWith(featureToggleService);
-            serverVersionInfoManager.initialize();
 
             dependencyMaterialUpdateNotifier.initialize();
             scmMaterialSource.initialize();
@@ -155,8 +150,8 @@ public class ApplicationInitializer implements ApplicationListener<ContextRefres
             revokeStaleAccessTokenService.initialize();
 
             if (this.daemonsEnabled) {
-                dashboardActivityListener.startDaemon();
-                ccTrayActivityListener.startDaemon();
+                dashboardActivityListener.start();
+                ccTrayActivityListener.start();
             }
         } catch (Throwable throwable) {
             // Raise a Spring exception to ensure that existing beans are disposed of cleanly

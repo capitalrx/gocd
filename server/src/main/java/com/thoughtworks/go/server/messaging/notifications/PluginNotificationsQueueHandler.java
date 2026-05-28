@@ -21,33 +21,35 @@ import com.thoughtworks.go.plugin.infra.plugininfo.GoPluginDescriptor;
 import com.thoughtworks.go.server.messaging.*;
 import com.thoughtworks.go.serverhealth.ServerHealthService;
 import com.thoughtworks.go.util.SystemEnvironment;
+import org.jetbrains.annotations.TestOnly;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
 @Component
-public class PluginNotificationsQueueHandler extends PluginMessageQueueHandler<PluginNotificationMessage> {
+public class PluginNotificationsQueueHandler extends PluginAwareMessageQueueHandler<PluginNotificationMessage<?>> {
     private final static String QUEUE_NAME_PREFIX = PluginNotificationsQueueHandler.class.getSimpleName() + ".";
 
     @Autowired
-    public PluginNotificationsQueueHandler(final MessagingService messaging, NotificationExtension notificationExtension,
+    public PluginNotificationsQueueHandler(final MessagingService<GoMessage> messaging, NotificationExtension notificationExtension,
         PluginManager pluginManager, final SystemEnvironment systemEnvironment, ServerHealthService serverHealthService) {
-        super(notificationExtension, messaging, pluginManager, new QueueFactory() {
+        super(notificationExtension, messaging, pluginManager, new QueueFactory<PluginNotificationMessage<?>>() {
             @Override
-            public PluginAwareMessageQueue create(GoPluginDescriptor pluginDescriptor) {
-                return new PluginAwareMessageQueue(messaging, pluginDescriptor.id(),
-                QUEUE_NAME_PREFIX + pluginDescriptor.id(),
-                 systemEnvironment.getNotificationListenerCountForPlugin(pluginDescriptor.id()), listener());
+            public PluginAwareMessageQueue<PluginNotificationMessage<?>> create(GoPluginDescriptor pluginDescriptor) {
+                return new PluginAwareMessageQueue<>(messaging,
+                    QUEUE_NAME_PREFIX + pluginDescriptor.id(),
+                    systemEnvironment.getNotificationListenerCountForPlugin(pluginDescriptor.id()), listener());
             }
 
-            public ListenerFactory listener() {
+            public ListenerFactory<PluginNotificationMessage<?>> listener() {
                 return () -> new PluginNotificationMessageListener(notificationExtension, serverHealthService);
             }
         });
     }
 
-    Map<String, PluginAwareMessageQueue> getQueues() {
+    @TestOnly
+    Map<String, PluginAwareMessageQueue<PluginNotificationMessage<?>>> getQueues() {
         return queues;
     }
 }

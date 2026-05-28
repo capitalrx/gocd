@@ -30,10 +30,11 @@ import com.thoughtworks.go.config.exceptions.EntityType;
 import com.thoughtworks.go.config.exceptions.GoConfigInvalidException;
 import com.thoughtworks.go.server.service.EntityHashingService;
 import com.thoughtworks.go.server.service.ServerConfigService;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
-import org.apache.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import spark.Request;
 import spark.Response;
@@ -66,7 +67,7 @@ public class ArtifactConfigControllerV1 extends ApiController implements SparkSp
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before("", mimeType, this::setContentType);
             before("/*", mimeType, this::setContentType);
@@ -87,7 +88,7 @@ public class ArtifactConfigControllerV1 extends ApiController implements SparkSp
         try {
             serverConfigService.updateArtifactConfig(modifiedArtifactConfig);
         } catch (GoConfigInvalidException e) {
-            response.status(HttpStatus.SC_UNPROCESSABLE_ENTITY);
+            response.status(HttpStatus.UNPROCESSABLE_ENTITY.value());
             String errorMessage = entityConfigValidationFailed(modifiedArtifactConfig.getClass().getAnnotation(ConfigTag.class).value(), e.getAllErrorMessages());
             return MessageJson.create(errorMessage, jsonWriter(modifiedArtifactConfig));
         }
@@ -102,6 +103,7 @@ public class ArtifactConfigControllerV1 extends ApiController implements SparkSp
     }
 
 
+    @Override
     public Consumer<OutputWriter> jsonWriter(ArtifactConfig artifactConfig) {
         return outputWriter -> ArtifactConfigRepresenter.toJSON(outputWriter, artifactConfig);
     }

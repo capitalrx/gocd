@@ -29,8 +29,8 @@ import com.thoughtworks.go.server.service.result.HttpLocalizedOperationResult;
 public class UpdateEnvironmentCommand extends EnvironmentCommand {
 
     private final String oldEnvironmentConfigName;
-    private String digest;
-    private EntityHashingService hashingService;
+    private final String digest;
+    private final EntityHashingService hashingService;
 
     public UpdateEnvironmentCommand(GoConfigService goConfigService, String oldEnvironmentConfigName, EnvironmentConfig newEnvironmentConfig, Username username, String actionFailed, String digest, EntityHashingService hashingService, HttpLocalizedOperationResult result) {
         super(actionFailed, newEnvironmentConfig, result, goConfigService, username);
@@ -55,11 +55,11 @@ public class UpdateEnvironmentCommand extends EnvironmentCommand {
 
     private boolean isRequestFresh(CruiseConfig cruiseConfig) {
         EnvironmentConfig config = cruiseConfig.getEnvironments().find(new CaseInsensitiveString(oldEnvironmentConfigName));
-        if(config instanceof MergeEnvironmentConfig){
+        if (config instanceof MergeEnvironmentConfig) {
             config = ((MergeEnvironmentConfig) config).getFirstEditablePart();
         }
 
-        boolean freshRequest =  hashingService.hashForEntity(config).equals(digest);
+        boolean freshRequest = hashingService.hashForEntity(config).equals(digest);
         if (!freshRequest) {
             result.stale(EntityType.Environment.staleConfig(oldEnvironmentConfigName));
         }

@@ -30,10 +30,6 @@ public interface JobInstanceDao {
 
     JobInstances latestCompletedJobs(String pipelineName, String stageName, String jobConfigName, int count);
 
-    int getJobHistoryCount(String pipelineName, String stageName, String jobName);
-
-    JobInstances findJobHistoryPage(String pipelineName, String stageName, String jobConfigName, int count, int offset);
-
     JobInstance save(long stageId, JobInstance jobInstance);
 
     JobInstance updateAssignedInfo(JobInstance jobInstance);
@@ -50,8 +46,6 @@ public interface JobInstanceDao {
 
     JobInstance buildById(long buildId);
 
-    List<ActiveJob> activeJobs();
-
     JobInstance mostRecentJobWithTransitions(JobIdentifier jobIdentifier);
 
     void save(long id, JobPlan plan);
@@ -59,8 +53,6 @@ public interface JobInstanceDao {
     JobPlan loadPlan(long id);
 
     JobIdentifier findOriginalJobIdentifier(StageIdentifier stageIdentifier, String jobName);
-
-    List<JobIdentifier> getBuildingJobs();
 
     List<JobInstance> completedJobsOnAgent(String uuid, JobInstanceService.JobHistoryColumns jobHistoryColumns, SortOrder order, int offset, int limit);
 
@@ -70,9 +62,7 @@ public interface JobInstanceDao {
 
     List<JobInstance> getRunningJobs();
 
-    JobInstance findJobInstance(String pipelineName, String stageName, String jobName, int pipelineCounter, int stageCounter);
-
-    JobInstances findDetailedJobHistoryViaCursor(String pipelineName, String stageName, String jobConfigName, FeedModifier feedModifier, long cursor, Integer pageSize);
+    JobInstances findDetailedJobHistoryViaCursor(String pipelineName, String stageName, String jobConfigName, FeedModifier feedModifier, long cursor, int pageSize);
 
     PipelineRunIdInfo getOldestAndLatestJobInstanceId(String pipelineName, String stageName, String jobConfigName);
 }

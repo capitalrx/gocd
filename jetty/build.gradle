@@ -17,10 +17,8 @@
 description = 'GoCD Jetty Bootstrapper'
 
 dependencies {
-  implementation project(path: ':app-server', configuration: 'runtimeElements')
-  implementation project(path: ':config:config-server', configuration: 'runtimeElements')
-  implementation project(path: ':common', configuration: 'runtimeElements')
-  implementation project(path: ':rack_hack', configuration: 'runtimeElements')
+  implementation project(':base')
+  implementation project(':app-server')
   implementation project.deps.slf4jApi
 
   compileOnly project.deps.jetty
@@ -28,19 +26,18 @@ dependencies {
   compileOnly project.deps.jettyServlets
   compileOnly project.deps.jettyUtil
   compileOnly project.deps.jettyDeploy
-  compileOnly(project.deps.jettyWebsocket) {
-    exclude(module: 'jetty-annotations')
-  }
+  compileOnly project.deps.jettyWebsocket
 
   testImplementation project.deps.jettyDeploy
   testImplementation project.deps.jettyJmx
-  testImplementation(project.deps.jettyWebsocket) {
-    exclude(module: 'jetty-annotations')
-  }
-  testImplementation project(path: ':test:test-utils', configuration: 'runtimeElements')
+  testImplementation project.deps.jettyWebsocket
+  testImplementation(testFixtures(project(':test:test-utils')))
   testImplementation project.deps.junit5Api
   testImplementation project.deps.junit5Params
   testImplementation project.deps.mockitoCore
   testImplementation project.deps.mockitoJunit5
   testRuntimeOnly project.deps.junit5Engine
+  testRuntimeOnly project.deps.junit5PlatformLauncher
+  testImplementation project.deps.assertJ
+  testImplementation project.deps.systemStubs
 }

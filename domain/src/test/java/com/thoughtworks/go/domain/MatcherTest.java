@@ -54,15 +54,8 @@ class MatcherTest {
     }
 
     @Test
-    void shouldSplitEachElement() {
-        String[] array = new String[]{"JH", "Pavan,Jez", "HK"};
-        assertThat(new Matcher(array)).isEqualTo(new Matcher("JH,Pavan,Jez,HK"));
-    }
-
-    @Test
     void shouldRemoveTheDuplicationFromEachElement() {
-        String[] array = new String[]{"JH", "Pavan,Jez", "Pavan"};
-        assertThat(new Matcher(array)).isEqualTo(new Matcher("JH,Pavan,Jez"));
+        assertThat(new Matcher("JH,Pavan,Jez,Pavan")).isEqualTo(new Matcher("JH,Pavan,Jez"));
     }
 
     @Test
@@ -76,7 +69,7 @@ class MatcherTest {
     }
 
     @Test
-    void shouldMatchWordBoundaries() throws Exception {
+    void shouldMatchWordBoundaries() {
         assertThat(new Matcher("!!").matches("!!")).isTrue();
         assertThat(new Matcher("ja").matches(" ja")).isTrue();
         assertThat(new Matcher("ja").matches("ja ")).isTrue();
@@ -87,14 +80,14 @@ class MatcherTest {
     }
 
     @Test
-    void shouldNotMatchWordContainsMatcher() throws Exception {
+    void shouldNotMatchWordContainsMatcher() {
         assertThat(new Matcher("ja").matches("javascript")).isFalse();
         assertThat(new Matcher("ja").matches("kaja")).isFalse();
         assertThat(new Matcher("go-cd-dev@googlegroups.com").matches("go-cd-dev")).isFalse();
     }
 
     @Test
-    void shouldEscapeRegexes() throws Exception {
+    void shouldEscapeRegexes() {
         assertThat(new Matcher("[").matches("[")).isTrue();
         assertThat(new Matcher("]").matches("]]")).isTrue();
         assertThat(new Matcher("\\").matches("\\\\")).isTrue();
@@ -110,17 +103,17 @@ class MatcherTest {
     }
 
     @Test
-    void shouldNotMatchAnyThing() throws Exception {
+    void shouldNotMatchAnyThing() {
         assertThat(new Matcher("").matches("ja")).isFalse();
     }
 
     @Test
     void shouldValidateAllMatchersUsingAValidator() throws Exception {
-        new Matcher(new String[]{"aaa,a"}).validateUsing(Validator.lengthValidator(200));
+        new Matcher("aaa,a").validateUsing(Validator.lengthValidator(200));
     }
 
     @Test
-    void shouldMatchInMultiLineText() throws Exception {
+    void shouldMatchInMultiLineText() {
         assertThat(new Matcher("abc").matches("abc def\nghi jkl")).isTrue();
         assertThat(new Matcher("ghi").matches("abc def\nghi jkl")).isTrue();
     }

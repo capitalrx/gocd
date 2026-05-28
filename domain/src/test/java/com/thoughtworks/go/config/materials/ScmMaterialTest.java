@@ -39,24 +39,24 @@ class ScmMaterialTest {
     private DummyMaterial material;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         material = new DummyMaterial();
     }
 
     @Test
-    void shouldSmudgePasswordForDescription() throws Exception {
+    void shouldSmudgePasswordForDescription() {
         material.setUrl("http://user:password@localhost:8000/foo");
         assertThat(material.getDescription()).isEqualTo("http://user:******@localhost:8000/foo");
     }
 
     @Test
-    void displayNameShouldReturnUrlWhenNameNotSet() throws Exception {
+    void displayNameShouldReturnUrlWhenNameNotSet() {
         material.setUrl("http://user:password@localhost:8000/foo");
         assertThat(material.getDisplayName()).isEqualTo("http://user:******@localhost:8000/foo");
     }
 
     @Test
-    void displayNameShouldReturnNameWhenSet() throws Exception {
+    void displayNameShouldReturnNameWhenSet() {
         material.setName(new CaseInsensitiveString("blah-name"));
         assertThat(material.getDisplayName()).isEqualTo("blah-name");
     }
@@ -151,13 +151,13 @@ class ScmMaterialTest {
     }
 
     @Test
-    void shouldReturnTrueForAnScmMaterial_supportsDestinationFolder() throws Exception {
+    void shouldReturnTrueForAnScmMaterial_supportsDestinationFolder() {
         assertThat(material.supportsDestinationFolder()).isTrue();
     }
 
     @Test
     void shouldGetMaterialNameForEnvironmentMaterial() {
-        assertThat(material.getMaterialNameForEnvironmentVariable()).isEqualTo("");
+        assertThat(material.getMaterialNameForEnvironmentVariable()).isEmpty();
         material.setFolder("dest-folder");
         assertThat(material.getMaterialNameForEnvironmentVariable()).isEqualTo("DEST_FOLDER");
         material.setName(new CaseInsensitiveString("some-material"));
@@ -190,7 +190,7 @@ class ScmMaterialTest {
             dummyMaterial.setPassword("{{SECRET:[secret_config_id][lookup_password]}}");
 
             assertThat(dummyMaterial.getSecretParams().size()).isEqualTo(1);
-            assertThat(dummyMaterial.getSecretParams().get(0)).isEqualTo(new SecretParam("secret_config_id", "lookup_password"));
+            assertThat(dummyMaterial.getSecretParams().getFirst()).isEqualTo(new SecretParam("secret_config_id", "lookup_password"));
         }
 
         @Test

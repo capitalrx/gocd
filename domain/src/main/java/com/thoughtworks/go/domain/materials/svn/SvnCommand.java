@@ -23,9 +23,10 @@ import com.thoughtworks.go.domain.materials.ValidationBean;
 import com.thoughtworks.go.util.SafeSaxBuilder;
 import com.thoughtworks.go.util.SvnLogXmlParser;
 import com.thoughtworks.go.util.command.*;
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.jdom2.Document;
 import org.jdom2.Element;
+import org.jetbrains.annotations.TestOnly;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,6 +43,7 @@ import java.util.Set;
 import static com.thoughtworks.go.util.ExceptionUtils.bomb;
 import static com.thoughtworks.go.util.ExceptionUtils.bombIf;
 import static com.thoughtworks.go.util.command.CommandLine.createCommandLine;
+import static org.apache.commons.lang3.StringUtils.isBlank;
 
 public class SvnCommand extends SCMCommand implements Subversion {
     private UrlArgument repositoryUrl;
@@ -101,7 +103,7 @@ public class SvnCommand extends SCMCommand implements Subversion {
         try {
             svnExternalList = new SvnExternalParser().parse(svnExternalConsoleOut, repoUrl, repoRoot);
         } catch (RuntimeException e) {
-            throw (RuntimeException) result.smudgedException(e);
+            throw result.redactFrom(e);
         }
         return svnExternalList;
     }
@@ -125,7 +127,7 @@ public class SvnCommand extends SCMCommand implements Subversion {
         try {
             return parseSvnLog(output);
         } catch (Exception e) {
-            throw bomb(result.smudgedException(e));
+            throw bomb(result.redactFrom(e));
         }
     }
 
@@ -141,7 +143,7 @@ public class SvnCommand extends SCMCommand implements Subversion {
             modifications = Modifications.filterOutRevision(modifications, subversionRevision);
             return modifications;
         } catch (Exception e) {
-            LOG.error("Error parsing svn log output", result.smudgedException(e));
+            LOG.error("Error parsing svn log output", result.redactFrom(e));
             throw bomb(e);
         }
     }
@@ -259,9 +261,9 @@ public class SvnCommand extends SCMCommand implements Subversion {
     }
 
     private void addCredentials(CommandLine line, StringArgument svnUserName, PasswordArgument svnPassword) {
-        if (!StringUtils.isBlank(svnUserName.originalArgument())) {
+        if (!isBlank(svnUserName.originalArgument())) {
             line.withArgs("--username", svnUserName.originalArgument());
-            if (!StringUtils.isBlank(svnPassword.originalArgument())) {
+            if (!isBlank(svnPassword.originalArgument())) {
                 line.withArg("--password");
                 line.withArg(svnPassword);
             }
@@ -282,6 +284,7 @@ public class SvnCommand extends SCMCommand implements Subversion {
         executeCommand(line, output);
     }
 
+    @TestOnly
     public void propset(File workingDir, String propName, String propValue) {
         CommandLine line = svn(true).withArgs("propset", "--non-interactive", propName, propValue, ".");
         line.setWorkingDir(workingDir);
@@ -295,7 +298,7 @@ public class SvnCommand extends SCMCommand implements Subversion {
             addCredentials(command, new StringArgument(svnMaterial.getUserName()), new PasswordArgument(svnMaterial.passwordForCommandLine()));
             final String queryUrl = svnMaterial.urlForCommandLine();
             command.withArg(queryUrl);
-            ConsoleResult consoleResult = null;
+            ConsoleResult consoleResult;
             try {
                 consoleResult = executeCommand(command);
                 urlToUUIDMap.putAll(svnLogXmlParser.parseInfoToGetUUID(consoleResult.outputAsString(), queryUrl, getBuilder()));
@@ -306,7 +309,7 @@ public class SvnCommand extends SCMCommand implements Subversion {
         return urlToUUIDMap;
     }
 
-    static class SvnInfo {
+    public static class SvnInfo {
         private String path = "";
         private String encodedUrl = "";
         private String root = "";
@@ -327,7 +330,7 @@ public class SvnCommand extends SCMCommand implements Subversion {
 
             Element repositoryElement = entryElement.getChild("repository");
             String root = repositoryElement.getChildTextTrim("root");
-            String encodedPath = StringUtils.replace(encodedUrl, root, "");
+            String encodedPath = Strings.CS.replace(encodedUrl, root, "");
 
             this.path = URLDecoder.decode(encodedPath, StandardCharsets.UTF_8);
             this.root = root;

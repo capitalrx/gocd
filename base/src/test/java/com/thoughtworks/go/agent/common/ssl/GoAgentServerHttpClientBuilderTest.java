@@ -28,10 +28,12 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import javax.net.ssl.SSLHandshakeException;
 import java.io.IOException;
+import java.net.SocketException;
 import java.net.UnknownHostException;
 
 import static com.thoughtworks.go.mothers.ServerUrlGeneratorMother.generatorFor;
@@ -58,7 +60,7 @@ class GoAgentServerHttpClientBuilderTest {
     public void shouldThrowExceptionIfTheServerIsDown() {
         GoAgentServerHttpClientBuilder builder = new GoAgentServerHttpClientBuilder(null, SslVerificationMode.NONE, null, null, null);
         assertThatThrownBy(() -> requestFor(builder, generatorFor("badhost", server.getPort())))
-                .isExactlyInstanceOf(UnknownHostException.class);
+            .isExactlyInstanceOf(UnknownHostException.class);
     }
 
     @Nested
@@ -72,48 +74,54 @@ class GoAgentServerHttpClientBuilderTest {
         @ParameterizedTest
         @EnumSource(value = SslVerificationMode.class, names = {"NO_VERIFY_HOST", "FULL"})
         public void shouldConnectToAnSslServerWithSelfSignedCertWhenInsecureModeIsNoVerifyHost(SslVerificationMode mode) throws Exception {
-            GoAgentServerHttpClientBuilder builder = new GoAgentServerHttpClientBuilder(resourceToTempFile("/testdata/root-ca.crt"), mode, null, null, null);
+            GoAgentServerHttpClientBuilder builder = new GoAgentServerHttpClientBuilder(resourceToTempFile("/testdata/root-ca-ec.crt"), mode, null, null, null);
             assertSuccessfulHttpsRequestFor(builder);
         }
 
         @ParameterizedTest
         @EnumSource(value = SslVerificationMode.class, names = {"NONE", "NO_VERIFY_HOST"})
         public void shouldConnectToAnSslServerWithMismatchedHostNameIfNotVerifyingHostname(SslVerificationMode mode) throws Exception {
-            GoAgentServerHttpClientBuilder builder = new GoAgentServerHttpClientBuilder(resourceToTempFile("/testdata/root-ca.crt"), mode, null, null, null);
+            GoAgentServerHttpClientBuilder builder = new GoAgentServerHttpClientBuilder(resourceToTempFile("/testdata/root-ca-ec.crt"), mode, null, null, null);
             assertSuccessfulHttpsRequestFor(builder, generatorFor("https://127.0.0.1:" + server.getSecurePort() + "/go/"));
         }
 
         @Test
         public void shouldRaiseExceptionWhenSelfSignedCertDoesNotMatchTheHostName() throws Exception {
-            GoAgentServerHttpClientBuilder builder = new GoAgentServerHttpClientBuilder(resourceToTempFile("/testdata/root-ca.crt"), SslVerificationMode.FULL, null, null, null);
+            GoAgentServerHttpClientBuilder builder = new GoAgentServerHttpClientBuilder(resourceToTempFile("/testdata/root-ca-ec.crt"), SslVerificationMode.FULL, null, null, null);
             assertThatThrownBy(() -> requestFor(builder, generatorFor("https://127.0.0.1:" + server.getSecurePort() + "/go/")))
-                    .isInstanceOf(IOException.class)
-                    .hasMessage("Certificate for <127.0.0.1> doesn't match any of the subject alternative names: [localhost]");
+                .isInstanceOf(IOException.class)
+                .hasMessage("Certificate for <127.0.0.1> doesn't match any of the subject alternative names: [localhost]");
         }
     }
 
 
     @Nested
     class AgentCertMtlsVerification {
-        @Test
-        public void shouldBeAbleToConnectWithAgentCertConfiguresEvenIfOptionalOnServer() throws Exception {
-            GoAgentServerHttpClientBuilder builder = new GoAgentServerHttpClientBuilder(resourceToTempFile("/testdata/root-ca.crt"), SslVerificationMode.FULL, resourceToTempFile("/testdata/agent-client-cert.crt"), resourceToTempFile("/testdata/agent-client-cert.key"), resourceToTempFile("/testdata/agent-client-cert-key.pass"));
+        @ParameterizedTest
+        @CsvSource({"ec, pk1", "ec, pk8", "rsa, pk1", "rsa, pk8"})
+        public void shouldBeAbleToConnectWithAgentCertConfiguresEvenIfOptionalOnServer(String keyType, String keyFormat) throws Exception {
+            GoAgentServerHttpClientBuilder builder = new GoAgentServerHttpClientBuilder(resourceToTempFile("/testdata/root-ca-ec.crt"), SslVerificationMode.FULL, resourceToTempFile(String.format("/testdata/agent-client-cert-%s.crt", keyType)), resourceToTempFile(String.format("/testdata/agent-client-cert-%s-key.%s", keyType, keyFormat)), resourceToTempFile("/testdata/agent-client-cert.pass"));
             // Connect via the normal TLS port where MTLS is optional
             assertSuccessfulHttpsRequestFor(builder);
         }
 
-        @Test
-        public void shouldRaiseExceptionWhenNoAgentCertPresentedOnMtlsPort() throws Exception {
-            GoAgentServerHttpClientBuilder builder = new GoAgentServerHttpClientBuilder(resourceToTempFile("/testdata/root-ca.crt"), SslVerificationMode.FULL, null, null, null);
-            assertThatThrownBy(() -> requestFor(builder, mtlsUrlGenerator()))
-                    .isInstanceOf(SSLHandshakeException.class)
-                    .hasMessage("Received fatal alert: bad_certificate");
+        @ParameterizedTest
+        @CsvSource({"ec, pk1", "ec, pk8", "rsa, pk1", "rsa, pk8"})
+        public void shouldBeAbleToConnectWithAgentCertOnMtlsPort(String keyType, String keyFormat) throws Exception {
+            GoAgentServerHttpClientBuilder builder = new GoAgentServerHttpClientBuilder(resourceToTempFile("/testdata/root-ca-ec.crt"), SslVerificationMode.FULL, resourceToTempFile(String.format("/testdata/agent-client-cert-%s.crt", keyType)), resourceToTempFile(String.format("/testdata/agent-client-cert-%s-key.%s", keyType, keyFormat)), resourceToTempFile("/testdata/agent-client-cert.pass"));
+            assertSuccessfulHttpsRequestFor(builder, mtlsUrlGenerator());
         }
 
         @Test
-        public void shouldBeAbleToConnectWithAgentCertOnMtlsPort() throws Exception {
-            GoAgentServerHttpClientBuilder builder = new GoAgentServerHttpClientBuilder(resourceToTempFile("/testdata/root-ca.crt"), SslVerificationMode.FULL, resourceToTempFile("/testdata/agent-client-cert.crt"), resourceToTempFile("/testdata/agent-client-cert.key"), resourceToTempFile("/testdata/agent-client-cert-key.pass"));
-            assertSuccessfulHttpsRequestFor(builder, mtlsUrlGenerator());
+        public void shouldRaiseExceptionWhenNoAgentCertPresentedOnMtlsPort() throws Exception {
+            GoAgentServerHttpClientBuilder builder = new GoAgentServerHttpClientBuilder(resourceToTempFile("/testdata/root-ca-ec.crt"), SslVerificationMode.FULL, null, null, null);
+            assertThatThrownBy(() -> requestFor(builder, mtlsUrlGenerator()))
+                .satisfiesAnyOf(
+                    t -> assertThat(t).isInstanceOf(SSLHandshakeException.class)
+                        .hasMessageContaining("Received fatal alert")
+                        .hasMessageContaining("certificate"),
+                    v -> assertThat(v).isInstanceOf(SocketException.class) // Sometimes the server will forcibly close the connection before client reads the fatal alert
+                );
         }
 
         private ServerUrlGenerator mtlsUrlGenerator() {

@@ -107,10 +107,11 @@ public class JobConfigs extends BaseCollection<JobConfig> implements Validatable
     public void setConfigAttributes(Object attributes) {
         setConfigAttributes(attributes, null);
     }
+
     public void setConfigAttributes(Object attributes, TaskFactory taskFactory) {
         this.clear();
         if (attributes != null) {
-            for (Object attribute : (List) attributes) {
+            for (Object attribute : (List<?>) attributes) {
                 JobConfig job = new JobConfig();
                 job.setConfigAttributes(attribute, taskFactory);
                 this.addJobWithoutValidityAssertion(job);
@@ -131,8 +132,9 @@ public class JobConfigs extends BaseCollection<JobConfig> implements Validatable
 
     public JobConfig getJob(final CaseInsensitiveString job) {
         for (JobConfig jobConfig : this) {
-           if (jobConfig.name().equals(job))
+           if (jobConfig.name().equals(job)) {
                return jobConfig;
+           }
         }
         return null;
     }

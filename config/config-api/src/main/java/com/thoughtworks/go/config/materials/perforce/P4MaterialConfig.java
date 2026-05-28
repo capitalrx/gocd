@@ -19,10 +19,12 @@ import com.thoughtworks.go.config.*;
 import com.thoughtworks.go.config.materials.PasswordAwareMaterial;
 import com.thoughtworks.go.config.materials.ScmMaterialConfig;
 import com.thoughtworks.go.util.command.UrlArgument;
-import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.TestOnly;
 
 import java.util.Map;
+import java.util.Objects;
+
+import static org.apache.commons.lang3.StringUtils.isBlank;
 
 @ConfigTag(value = "p4", label = "Perforce")
 public class P4MaterialConfig extends ScmMaterialConfig implements ParamsAttributeAware, PasswordAwareMaterial {
@@ -104,21 +106,10 @@ public class P4MaterialConfig extends ScmMaterialConfig implements ParamsAttribu
 
         P4MaterialConfig that = (P4MaterialConfig) o;
 
-        if (serverAndPort != null ? !serverAndPort.equals(that.serverAndPort) : that.serverAndPort != null) {
-            return false;
-        }
-        if (useTickets != null ? !useTickets.equals(that.useTickets) : that.useTickets != null) {
-            return false;
-        }
-        if (view != null ? !view.equals(that.view) : that.view != null) {
-            return false;
-        }
-
-        if (userName != null ? !userName.equals(that.userName) : that.userName != null) {
-            return false;
-        }
-
-        return true;
+        return Objects.equals(serverAndPort, that.serverAndPort) &&
+            Objects.equals(useTickets, that.useTickets) &&
+            Objects.equals(view, that.view) &&
+            Objects.equals(userName, that.userName);
     }
 
     @Override
@@ -136,7 +127,7 @@ public class P4MaterialConfig extends ScmMaterialConfig implements ParamsAttribu
         if (getView() == null || getView().trim().isEmpty()) {
             errors.add(VIEW, "P4 view cannot be empty.");
         }
-        if (StringUtils.isBlank(getServerAndPort())) {
+        if (isBlank(getServerAndPort())) {
             errors.add(SERVER_AND_PORT, "P4 port cannot be empty.");
         }
 
@@ -162,24 +153,25 @@ public class P4MaterialConfig extends ScmMaterialConfig implements ParamsAttribu
                 '}';
     }
 
+    @SuppressWarnings("unchecked")
     @Override
     public void setConfigAttributes(Object attributes) {
         if (attributes == null) {
             return;
         }
         super.setConfigAttributes(attributes);
-        Map map = (Map) attributes;
+        Map<String, String> map = (Map<String, String>) attributes;
         if (map.containsKey(SERVER_AND_PORT)) {
-            this.serverAndPort = (String) map.get(SERVER_AND_PORT);
+            this.serverAndPort = map.get(SERVER_AND_PORT);
         }
         if (map.containsKey(VIEW)) {
-            setView((String) map.get(VIEW));
+            setView(map.get(VIEW));
         }
         if (map.containsKey(USERNAME)) {
-            this.userName = (String) map.get(USERNAME);
+            this.userName = map.get(USERNAME);
         }
         if (map.containsKey(PASSWORD_CHANGED) && "1".equals(map.get(PASSWORD_CHANGED))) {
-            String passwordToSet = (String) map.get(PASSWORD);
+            String passwordToSet = map.get(PASSWORD);
             resetPassword(passwordToSet);
         }
         setUseTickets("true".equals(map.get(USE_TICKETS)));
@@ -195,10 +187,5 @@ public class P4MaterialConfig extends ScmMaterialConfig implements ParamsAttribu
 
     public void setUseTickets(boolean useTickets) {
         this.useTickets = useTickets;
-    }
-
-    @Override
-    public String getFolder() {
-        return folder;
     }
 }

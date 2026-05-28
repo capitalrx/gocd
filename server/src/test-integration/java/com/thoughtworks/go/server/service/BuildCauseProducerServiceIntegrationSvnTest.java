@@ -45,8 +45,8 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.SQLException;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -73,10 +73,10 @@ public class BuildCauseProducerServiceIntegrationSvnTest {
     @Autowired private SubprocessExecutionContext subprocessExecutionContext;
 
     @Autowired private DatabaseAccessHelper dbHelper;
-    private static GoConfigFileHelper configHelper = new GoConfigFileHelper();
+    private final GoConfigFileHelper configHelper = new GoConfigFileHelper();
+    private SvnTestRepo svnRepository;
+
     public SvnMaterial svnMaterial;
-    private static SvnTestRepo svnRepository;
-    private Pipeline latestPipeline;
     private File workingFolder;
     private PipelineConfig mingleConfig;
 
@@ -123,7 +123,7 @@ public class BuildCauseProducerServiceIntegrationSvnTest {
         assertThat(materialRevisions.getRevisions().size()).isEqualTo(1);
         Materials materials = materialRevisions.getMaterials();
         assertThat(materials.size()).isEqualTo(1);
-        assertThat(materials.get(0)).isEqualTo(svnMaterial);
+        assertThat(materials.getFirst()).isEqualTo(svnMaterial);
     }
 
     @Test
@@ -146,25 +146,25 @@ public class BuildCauseProducerServiceIntegrationSvnTest {
         assertThat(materialRevisions.getRevisions().size()).isEqualTo(2);
         Materials materials = materialRevisions.getMaterials();
         assertThat(materials.size()).isEqualTo(2);
-        assertThat(materials.get(0)).isEqualTo(svnMaterial);
-        SvnMaterial external = (SvnMaterial) materials.get(1);
+        assertThat(materials.getFirst()).isEqualTo(svnMaterial);
+        SvnMaterial external = (SvnMaterial) materials.getLast();
         assertThat(external.getUrl()).isEqualTo(repo.externalRepositoryUrl());
     }
 
-    private void prepareAPipelineWithHistory() throws SQLException {
+    private void prepareAPipelineWithHistory() {
         MaterialRevisions materialRevisions = new MaterialRevisions();
         materialRevisions.addRevision(svnMaterial, svnMaterial.latestModification(workingFolder, subprocessExecutionContext));
         BuildCause buildCause = BuildCause.createWithModifications(materialRevisions, "");
 
-        latestPipeline = PipelineMother.schedule(mingleConfig, buildCause);
+        Pipeline latestPipeline = PipelineMother.schedule(mingleConfig, buildCause);
         latestPipeline = dbHelper.savePipelineWithStagesAndMaterials(latestPipeline);
-        dbHelper.passStage(latestPipeline.getStages().first());
+        dbHelper.passStage(latestPipeline.getStages().getFirst());
     }
 
     private void checkInFiles(String... files) throws Exception {
         for (String fileName : files) {
             File file = new File(workingFolder, fileName);
-            FileUtils.writeStringToFile(file, "bla", UTF_8);
+            Files.writeString(file.toPath(), "bla", UTF_8);
             svnRepository.checkInOneFile(fileName, "random commit " + fileName);
         }
     }

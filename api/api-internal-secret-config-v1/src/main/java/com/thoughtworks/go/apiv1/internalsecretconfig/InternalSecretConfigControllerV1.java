@@ -32,6 +32,7 @@ import com.thoughtworks.go.server.service.PipelineConfigService;
 import com.thoughtworks.go.server.service.SecretConfigService;
 import com.thoughtworks.go.server.service.materials.PackageRepositoryService;
 import com.thoughtworks.go.server.service.materials.PluggableScmService;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +40,7 @@ import org.springframework.stereotype.Component;
 import spark.Request;
 import spark.Response;
 
+import java.io.IOException;
 import java.util.List;
 
 import static com.thoughtworks.go.util.CachedDigestUtils.sha512_256Hex;
@@ -76,7 +78,7 @@ public class InternalSecretConfigControllerV1 extends ApiController implements S
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before("", mimeType, this::setContentType);
             before("", mimeType, this::verifyContentType);
@@ -87,7 +89,7 @@ public class InternalSecretConfigControllerV1 extends ApiController implements S
         });
     }
 
-    public String index(Request request, Response response) throws Exception {
+    public String index(Request request, Response response) throws IOException {
         SecretConfigs secretConfigs = secretConfigService.getAllSecretConfigs();
         SecretConfigsViewModel configsViewModel = new SecretConfigsViewModel().setSecretConfigs(secretConfigs);
 

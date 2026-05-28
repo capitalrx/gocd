@@ -20,10 +20,13 @@ import com.thoughtworks.go.config.validation.FilePathTypeValidator;
 import com.thoughtworks.go.domain.scm.SCM;
 import com.thoughtworks.go.plugin.access.scm.SCMMetadataStore;
 import com.thoughtworks.go.util.FilenameUtil;
-import org.apache.commons.lang3.StringUtils;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.util.Map;
+import java.util.Objects;
+
+import static org.apache.commons.lang3.StringUtils.isBlank;
 
 @ConfigTag(value = "scm")
 public class PluggableSCMMaterialConfig extends AbstractMaterialConfig {
@@ -136,7 +139,7 @@ public class PluggableSCMMaterialConfig extends AbstractMaterialConfig {
     }
 
     @Override
-    public String getFingerprint() {
+    public @Nullable String getFingerprint() {
         if (scmConfig == null) {
             return null;
         }
@@ -169,29 +172,25 @@ public class PluggableSCMMaterialConfig extends AbstractMaterialConfig {
         scmConfig.setAutoUpdate(autoUpdate);
     }
 
-    @Override
-    public Boolean isUsedInFetchArtifact(PipelineConfig pipelineConfig) {
-        return Boolean.FALSE;
-    }
-
+    @SuppressWarnings("unchecked")
     @Override
     public void setConfigAttributes(Object attributes) {
         if (attributes == null) {
             return;
         }
         super.setConfigAttributes(attributes);
-        Map map = (Map) attributes;
-        this.scmId = (String) map.get(SCM_ID);
+        Map<String, String> map = (Map<String, String>) attributes;
+        this.scmId = map.get(SCM_ID);
         if (map.containsKey(FOLDER)) {
-            String folder = (String) map.get(FOLDER);
-            if (StringUtils.isBlank(folder)) {
+            String folder = map.get(FOLDER);
+            if (isBlank(folder)) {
                 folder = null;
             }
             this.folder = folder;
         }
         if (map.containsKey(FILTER)) {
-            String pattern = (String) map.get(FILTER);
-            if (!StringUtils.isBlank(pattern)) {
+            String pattern = map.get(FILTER);
+            if (!isBlank(pattern)) {
                 this.setFilter(Filter.fromDisplayString(pattern));
             } else {
                 this.setFilter(null);
@@ -201,11 +200,11 @@ public class PluggableSCMMaterialConfig extends AbstractMaterialConfig {
     }
 
     private boolean nameIsEmpty() {
-        return (name == null || name.isBlank());
+        return name == null || name.isEmpty();
     }
 
     private boolean scmNameIsEmpty() {
-        return (scmConfig == null || scmConfig.getName() == null || scmConfig.getName().isEmpty());
+        return scmConfig == null || scmConfig.getName() == null || scmConfig.getName().isEmpty();
     }
 
     @Override
@@ -220,7 +219,7 @@ public class PluggableSCMMaterialConfig extends AbstractMaterialConfig {
     @Override
     public String getDisplayName() {
         CaseInsensitiveString name = getName();
-        return name == null || name.isBlank() ? getUriForDisplay() : CaseInsensitiveString.str(name);
+        return name == null || name.isEmpty() ? getUriForDisplay() : CaseInsensitiveString.str(name);
     }
 
     @Override
@@ -242,18 +241,18 @@ public class PluggableSCMMaterialConfig extends AbstractMaterialConfig {
     protected void validateConcreteMaterial(ValidationContext validationContext) {
         validateDestFolderPath();
         validateNotOutsideSandbox();
-        validateScmID(validationContext);
+        validateScmID();
     }
 
-    private void validateScmID(ValidationContext validationContext) {
-        if (StringUtils.isBlank(scmId)) {
+    private void validateScmID() {
+        if (isBlank(scmId)) {
             addError(SCM_ID, "Please select a SCM");
         }
     }
 
     @Override
     protected void validateExtras(ValidationContext validationContext) {
-        if (!StringUtils.isBlank(scmId)) {
+        if (!isBlank(scmId)) {
             SCM scm = validationContext.findScmById(scmId);
             if (scm == null) {
                 addError(SCM_ID, String.format("Could not find SCM for given scm-id: [%s].", scmId));
@@ -264,7 +263,7 @@ public class PluggableSCMMaterialConfig extends AbstractMaterialConfig {
     }
 
     private void validateDestFolderPath() {
-        if (StringUtils.isBlank(folder)) {
+        if (isBlank(folder)) {
             return;
         }
         if (!new FilePathTypeValidator().isPathValid(folder)) {
@@ -277,7 +276,7 @@ public class PluggableSCMMaterialConfig extends AbstractMaterialConfig {
         if (dest == null) {
             return;
         }
-        if (!(FilenameUtil.isNormalizedPathOutsideWorkingDir(dest))) {
+        if (!FilenameUtil.isNormalizedPathOutsideWorkingDir(dest)) {
             addError(FOLDER, String.format("Dest folder '%s' is not valid. It must be a sub-directory of the working folder.", dest));
         }
     }
@@ -300,7 +299,7 @@ public class PluggableSCMMaterialConfig extends AbstractMaterialConfig {
 
     @Override
     public void validateNameUniqueness(Map<CaseInsensitiveString, AbstractMaterialConfig> map) {
-        if (StringUtils.isBlank(scmId)) {
+        if (isBlank(scmId)) {
             return;
         }
         if (map.containsKey(new CaseInsensitiveString(scmId))) {
@@ -323,15 +322,10 @@ public class PluggableSCMMaterialConfig extends AbstractMaterialConfig {
 
         PluggableSCMMaterialConfig that = (PluggableSCMMaterialConfig) o;
 
-        if (folder != null ? !folder.equals(that.folder) : that.folder != null) {
-            return false;
-        }
+        return Objects.equals(folder, that.folder) &&
+            Objects.equals(scmConfig, that.scmConfig) &&
+            super.equals(that);
 
-        if (scmConfig != null ? !scmConfig.equals(that.scmConfig) : that.scmConfig != null) {
-            return false;
-        }
-
-        return super.equals(that);
     }
 
     @Override

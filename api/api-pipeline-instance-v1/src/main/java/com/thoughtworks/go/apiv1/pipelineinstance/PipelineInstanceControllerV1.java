@@ -28,6 +28,7 @@ import com.thoughtworks.go.presentation.pipelinehistory.PipelineInstanceModel;
 import com.thoughtworks.go.presentation.pipelinehistory.PipelineInstanceModels;
 import com.thoughtworks.go.server.service.PipelineHistoryService;
 import com.thoughtworks.go.server.service.result.HttpOperationResult;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,7 +58,7 @@ public class PipelineInstanceControllerV1 extends ApiController implements Spark
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before("/*", mimeType, this::setContentType);
             before("/*", mimeType, this::verifyContentType);
@@ -74,28 +75,28 @@ public class PipelineInstanceControllerV1 extends ApiController implements Spark
 
     String getInstanceInfo(Request request, Response response) throws IOException {
         String pipelineName = request.params("pipeline_name");
-        Integer pipelineCounter = getCounterValue(request);
+        int pipelineCounter = getCounterValue(request);
         HttpOperationResult result = new HttpOperationResult();
         PipelineInstanceModel pipelineInstance = pipelineHistoryService.findPipelineInstance(pipelineName, pipelineCounter, currentUsername(), result);
         if (result.canContinue()) {
-            return writerForTopLevelObject(request, response, (outputWriter) -> PipelineInstanceModelRepresenter.toJSON(outputWriter, pipelineInstance));
+            return writerForTopLevelObject(request, response, outputWriter -> PipelineInstanceModelRepresenter.toJSON(outputWriter, pipelineInstance));
         }
         return renderHTTPOperationResult(result, request, response);
     }
 
     String getHistoryInfo(Request request, Response response) throws IOException {
         String pipelineName = request.params("pipeline_name");
-        Integer pageSize = getPageSize(request);
-        Long after = getCursor(request, "after");
-        Long before = getCursor(request, "before");
+        int pageSize = getPageSize(request);
+        long after = getCursor(request, "after");
+        long before = getCursor(request, "before");
         PipelineInstanceModels pipelineInstanceModels = pipelineHistoryService.loadPipelineHistoryData(currentUsername(), pipelineName, after, before, pageSize);
         PipelineRunIdInfo latestAndOldestPipelineIds = pipelineHistoryService.getOldestAndLatestPipelineId(pipelineName, currentUsername());
-        return writerForTopLevelObject(request, response, (outputWriter) -> PipelineInstanceModelsRepresenter.toJSON(outputWriter, pipelineInstanceModels, latestAndOldestPipelineIds));
+        return writerForTopLevelObject(request, response, outputWriter -> PipelineInstanceModelsRepresenter.toJSON(outputWriter, pipelineInstanceModels, latestAndOldestPipelineIds));
     }
 
     String comment(Request request, Response response) {
         String pipelineName = request.params("pipeline_name");
-        Integer pipelineCounter = getCounterValue(request);
+        int pipelineCounter = getCounterValue(request);
 
         JsonReader reader = GsonTransformer.getInstance().jsonReaderFrom(request.body());
 
@@ -104,7 +105,7 @@ public class PipelineInstanceControllerV1 extends ApiController implements Spark
         return renderMessage(response, 200, "Comment successfully updated.");
     }
 
-    private Integer getCounterValue(Request request) {
+    private int getCounterValue(Request request) {
         try {
             int counter = Integer.parseInt(request.params("pipeline_counter"));
             if (counter < 1) {

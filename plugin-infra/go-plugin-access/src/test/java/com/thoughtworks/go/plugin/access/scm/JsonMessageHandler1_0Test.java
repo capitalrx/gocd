@@ -15,7 +15,6 @@
  */
 package com.thoughtworks.go.plugin.access.scm;
 
-import com.google.gson.GsonBuilder;
 import com.thoughtworks.go.plugin.access.scm.material.MaterialPollResult;
 import com.thoughtworks.go.plugin.access.scm.revision.ModifiedAction;
 import com.thoughtworks.go.plugin.access.scm.revision.ModifiedFile;
@@ -24,6 +23,7 @@ import com.thoughtworks.go.plugin.api.config.Property;
 import com.thoughtworks.go.plugin.api.response.Result;
 import com.thoughtworks.go.plugin.api.response.validation.ValidationError;
 import com.thoughtworks.go.plugin.api.response.validation.ValidationResult;
+import com.thoughtworks.go.util.json.JsonHelper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -32,8 +32,9 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@SuppressWarnings("SameParameterValue")
 public class JsonMessageHandler1_0Test {
     public static final String DATE_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
 
@@ -42,7 +43,7 @@ public class JsonMessageHandler1_0Test {
     private Map<String, String> materialData;
 
     @BeforeEach
-    public void setUp() throws Exception {
+    public void setUp() {
         messageHandler = new JsonMessageHandler1_0();
         scmPropertyConfiguration = new SCMPropertyConfiguration();
         scmPropertyConfiguration.add(new SCMProperty("key-one", "value-one"));
@@ -52,12 +53,12 @@ public class JsonMessageHandler1_0Test {
     }
 
     @Test
-    public void shouldBuildSCMConfigurationFromResponseBody() throws Exception {
+    public void shouldBuildSCMConfigurationFromResponseBody() {
         String responseBody = "{" +
-                "\"key-one\":{}," +
-                "\"key-two\":{\"default-value\":\"two\",\"part-of-identity\":true,\"secure\":true,\"required\":true,\"display-name\":\"display-two\",\"display-order\":\"1\"}," +
-                "\"key-three\":{\"default-value\":\"three\",\"part-of-identity\":false,\"secure\":false,\"required\":false,\"display-name\":\"display-three\",\"display-order\":\"2\"}" +
-                "}";
+            "\"key-one\":{}," +
+            "\"key-two\":{\"default-value\":\"two\",\"part-of-identity\":true,\"secure\":true,\"required\":true,\"display-name\":\"display-two\",\"display-order\":\"1\"}," +
+            "\"key-three\":{\"default-value\":\"three\",\"part-of-identity\":false,\"secure\":false,\"required\":false,\"display-name\":\"display-three\",\"display-order\":\"2\"}" +
+            "}";
         SCMPropertyConfiguration scmConfiguration = messageHandler.responseMessageForSCMConfiguration(responseBody);
 
         assertPropertyConfiguration((SCMProperty) scmConfiguration.get("key-one"), "key-one", "", true, true, false, "", 0);
@@ -76,36 +77,36 @@ public class JsonMessageHandler1_0Test {
     }
 
     @Test
-    public void shouldBuildRequestBodyForCheckSCMConfigurationValidRequest() throws Exception {
+    public void shouldBuildRequestBodyForCheckSCMConfigurationValidRequest() {
         String requestMessage = messageHandler.requestMessageForIsSCMConfigurationValid(scmPropertyConfiguration);
 
         assertThat(requestMessage).isEqualTo("{\"scm-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}}}");
     }
 
     @Test
-    public void shouldBuildValidationResultFromCheckSCMConfigurationValidResponse() throws Exception {
+    public void shouldBuildValidationResultFromCheckSCMConfigurationValidResponse() {
         String responseBody = "[{\"key\":\"key-one\",\"message\":\"incorrect value\"},{\"message\":\"general error\"}]";
         ValidationResult validationResult = messageHandler.responseMessageForIsSCMConfigurationValid(responseBody);
 
-        assertValidationError(validationResult.getErrors().get(0), "key-one", "incorrect value");
-        assertValidationError(validationResult.getErrors().get(1), "", "general error");
+        assertValidationError(validationResult.getErrors().getFirst(), "key-one", "incorrect value");
+        assertValidationError(validationResult.getErrors().getLast(), "", "general error");
     }
 
     @Test
-    public void shouldBuildSuccessValidationResultFromCheckSCMConfigurationValidResponse() throws Exception {
+    public void shouldBuildSuccessValidationResultFromCheckSCMConfigurationValidResponse() {
         assertThat(messageHandler.responseMessageForIsSCMConfigurationValid("").isSuccessful()).isTrue();
         assertThat(messageHandler.responseMessageForIsSCMConfigurationValid(null).isSuccessful()).isTrue();
     }
 
     @Test
-    public void shouldBuildRequestBodyForCheckSCMConnectionRequest() throws Exception {
+    public void shouldBuildRequestBodyForCheckSCMConnectionRequest() {
         String requestMessage = messageHandler.requestMessageForCheckConnectionToSCM(scmPropertyConfiguration);
 
         assertThat(requestMessage).isEqualTo("{\"scm-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}}}");
     }
 
     @Test
-    public void shouldBuildSuccessResultFromCheckSCMConnectionResponse() throws Exception {
+    public void shouldBuildSuccessResultFromCheckSCMConnectionResponse() {
         String responseBody = "{\"status\":\"success\",messages=[\"message-one\",\"message-two\"]}";
         Result result = messageHandler.responseMessageForCheckConnectionToSCM(responseBody);
 
@@ -113,7 +114,7 @@ public class JsonMessageHandler1_0Test {
     }
 
     @Test
-    public void shouldBuildFailureResultFromCheckSCMConnectionResponse() throws Exception {
+    public void shouldBuildFailureResultFromCheckSCMConnectionResponse() {
         String responseBody = "{\"status\":\"failure\",messages=[\"message-one\",\"message-two\"]}";
         Result result = messageHandler.responseMessageForCheckConnectionToSCM(responseBody);
 
@@ -121,13 +122,13 @@ public class JsonMessageHandler1_0Test {
     }
 
     @Test
-    public void shouldHandleNullMessagesForCheckSCMConnectionResponse() throws Exception {
+    public void shouldHandleNullMessagesForCheckSCMConnectionResponse() {
         assertSuccessResult(messageHandler.responseMessageForCheckConnectionToSCM("{\"status\":\"success\"}"), new ArrayList<>());
         assertFailureResult(messageHandler.responseMessageForCheckConnectionToSCM("{\"status\":\"failure\"}"), new ArrayList<>());
     }
 
     @Test
-    public void shouldBuildRequestBodyForLatestRevisionRequest() throws Exception {
+    public void shouldBuildRequestBodyForLatestRevisionRequest() {
         String requestBody = messageHandler.requestMessageForLatestRevision(scmPropertyConfiguration, materialData, "flyweight");
 
         assertThat(requestBody).isEqualTo("{\"scm-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}},\"scm-data\":{\"key-one\":\"value-one\"},\"flyweight-folder\":\"flyweight\"}");
@@ -136,7 +137,7 @@ public class JsonMessageHandler1_0Test {
     @Test
     public void shouldBuildSCMRevisionFromLatestRevisionResponse() throws Exception {
         String revisionJSON = "{\"revision\":\"r1\",\"timestamp\":\"2011-07-14T19:43:37.100Z\",\"user\":\"some-user\",\"revisionComment\":\"comment\",\"data\":{\"dataKeyTwo\":\"data-value-two\",\"dataKeyOne\":\"data-value-one\"}," +
-                "\"modifiedFiles\":[{\"fileName\":\"f1\",\"action\":\"added\"},{\"fileName\":\"f2\",\"action\":\"modified\"},{\"fileName\":\"f3\",\"action\":\"deleted\"}]}";
+            "\"modifiedFiles\":[{\"fileName\":\"f1\",\"action\":\"added\"},{\"fileName\":\"f2\",\"action\":\"modified\"},{\"fileName\":\"f3\",\"action\":\"deleted\"}]}";
         String responseBody = "{\"revision\": " + revisionJSON + "}";
         MaterialPollResult pollResult = messageHandler.responseMessageForLatestRevision(responseBody);
 
@@ -145,48 +146,48 @@ public class JsonMessageHandler1_0Test {
     }
 
     @Test
-    public void shouldBuildSCMDataFromLatestRevisionResponse() throws Exception {
+    public void shouldBuildSCMDataFromLatestRevisionResponse() {
         String responseBodyWithSCMData = "{\"revision\":{\"revision\":\"r1\",\"timestamp\":\"2011-07-14T19:43:37.100Z\"},\"scm-data\":{\"key-one\":\"value-one\"}}";
         MaterialPollResult pollResult = messageHandler.responseMessageForLatestRevision(responseBodyWithSCMData);
 
         Map<String, String> scmData = new HashMap<>();
         scmData.put("key-one", "value-one");
         assertThat(pollResult.getMaterialData()).isEqualTo(scmData);
-        assertThat(pollResult.getRevisions().get(0).getRevision()).isEqualTo("r1");
+        assertThat(pollResult.getRevisions().getFirst().getRevision()).isEqualTo("r1");
     }
 
     @Test
     public void shouldBuildRequestBodyForLatestRevisionsSinceRequest() throws Exception {
         Date timestamp = new SimpleDateFormat(DATE_FORMAT).parse("2011-07-13T19:43:37.100Z");
-        Map data = new LinkedHashMap();
+        Map<String, String> data = new LinkedHashMap<>();
         data.put("dataKeyOne", "data-value-one");
         data.put("dataKeyTwo", "data-value-two");
         SCMRevision previouslyKnownRevision = new SCMRevision("abc.rpm", timestamp, "someuser", "comment", data, null);
         String requestBody = messageHandler.requestMessageForLatestRevisionsSince(scmPropertyConfiguration, materialData, "flyweight", previouslyKnownRevision);
 
         String expectedValue = "{\"scm-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}},\"scm-data\":{\"key-one\":\"value-one\"},\"flyweight-folder\":\"flyweight\"," +
-                "\"previous-revision\":{\"revision\":\"abc.rpm\",\"timestamp\":\"2011-07-13T19:43:37.100Z\",\"data\":{\"dataKeyOne\":\"data-value-one\",\"dataKeyTwo\":\"data-value-two\"}}}";
+            "\"previous-revision\":{\"revision\":\"abc.rpm\",\"timestamp\":\"2011-07-13T19:43:37.100Z\",\"data\":{\"dataKeyOne\":\"data-value-one\",\"dataKeyTwo\":\"data-value-two\"}}}";
         assertThat(requestBody).isEqualTo(expectedValue);
     }
 
     @Test
     public void shouldBuildSCMRevisionsFromLatestRevisionsSinceResponse() throws Exception {
         String r1 = "{\"revision\":\"r1\",\"timestamp\":\"2011-07-14T19:43:37.100Z\",\"user\":\"some-user\",\"revisionComment\":\"comment\",\"data\":{\"dataKeyTwo\":\"data-value-two\",\"dataKeyOne\":\"data-value-one\"}," +
-                "\"modifiedFiles\":[{\"fileName\":\"f1\",\"action\":\"added\"},{\"fileName\":\"f2\",\"action\":\"modified\"},{\"fileName\":\"f3\",\"action\":\"deleted\"}]}";
+            "\"modifiedFiles\":[{\"fileName\":\"f1\",\"action\":\"added\"},{\"fileName\":\"f2\",\"action\":\"modified\"},{\"fileName\":\"f3\",\"action\":\"deleted\"}]}";
         String r2 = "{\"revision\":\"r2\",\"timestamp\":\"2011-07-14T19:43:37.101Z\",\"user\":\"new-user\",\"revisionComment\":\"comment\",\"data\":{\"dataKeyTwo\":\"data-value-two\",\"dataKeyOne\":\"data-value-one\"}," +
-                "\"modifiedFiles\":[{\"fileName\":\"f1\",\"action\":\"added\"}]}";
+            "\"modifiedFiles\":[{\"fileName\":\"f1\",\"action\":\"added\"}]}";
         String responseBody = "{\"revisions\":[" + r1 + "," + r2 + "]}";
         MaterialPollResult pollResult = messageHandler.responseMessageForLatestRevisionsSince(responseBody);
 
         assertThat(pollResult.getMaterialData()).isNull();
         List<SCMRevision> scmRevisions = pollResult.getRevisions();
         assertThat(scmRevisions.size()).isEqualTo(2);
-        assertSCMRevision(scmRevisions.get(0), "r1", "some-user", "2011-07-14T19:43:37.100Z", "comment", List.of(new ModifiedFile("f1", ModifiedAction.added), new ModifiedFile("f2", ModifiedAction.modified), new ModifiedFile("f3", ModifiedAction.deleted)));
-        assertSCMRevision(scmRevisions.get(1), "r2", "new-user", "2011-07-14T19:43:37.101Z", "comment", List.of(new ModifiedFile("f1", ModifiedAction.added)));
+        assertSCMRevision(scmRevisions.getFirst(), "r1", "some-user", "2011-07-14T19:43:37.100Z", "comment", List.of(new ModifiedFile("f1", ModifiedAction.added), new ModifiedFile("f2", ModifiedAction.modified), new ModifiedFile("f3", ModifiedAction.deleted)));
+        assertSCMRevision(scmRevisions.getLast(), "r2", "new-user", "2011-07-14T19:43:37.101Z", "comment", List.of(new ModifiedFile("f1", ModifiedAction.added)));
     }
 
     @Test
-    public void shouldBuildSCMDataFromLatestRevisionsSinceResponse() throws Exception {
+    public void shouldBuildSCMDataFromLatestRevisionsSinceResponse() {
         String responseBodyWithSCMData = "{\"revisions\":[],\"scm-data\":{\"key-one\":\"value-one\"}}";
         MaterialPollResult pollResult = messageHandler.responseMessageForLatestRevisionsSince(responseBodyWithSCMData);
 
@@ -197,7 +198,7 @@ public class JsonMessageHandler1_0Test {
     }
 
     @Test
-    public void shouldBuildNullSCMRevisionFromLatestRevisionsSinceWhenEmptyResponse() throws Exception {
+    public void shouldBuildNullSCMRevisionFromLatestRevisionsSinceWhenEmptyResponse() {
         MaterialPollResult pollResult = messageHandler.responseMessageForLatestRevisionsSince("");
         assertThat(pollResult.getRevisions()).isNull();
         assertThat(pollResult.getMaterialData()).isNull();
@@ -209,19 +210,19 @@ public class JsonMessageHandler1_0Test {
     @Test
     public void shouldBuildRequestBodyForCheckoutRequest() throws Exception {
         Date timestamp = new SimpleDateFormat(DATE_FORMAT).parse("2011-07-13T19:43:37.100Z");
-        Map data = new LinkedHashMap();
+        Map<String, String> data = new LinkedHashMap<>();
         data.put("dataKeyOne", "data-value-one");
         data.put("dataKeyTwo", "data-value-two");
         SCMRevision revision = new SCMRevision("abc.rpm", timestamp, "someuser", "comment", data, null);
         String requestBody = messageHandler.requestMessageForCheckout(scmPropertyConfiguration, "destination", revision);
 
         String expectedValue = "{\"scm-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}},\"destination-folder\":\"destination\"," +
-                "\"revision\":{\"revision\":\"abc.rpm\",\"timestamp\":\"2011-07-13T19:43:37.100Z\",\"data\":{\"dataKeyOne\":\"data-value-one\",\"dataKeyTwo\":\"data-value-two\"}}}";
+            "\"revision\":{\"revision\":\"abc.rpm\",\"timestamp\":\"2011-07-13T19:43:37.100Z\",\"data\":{\"dataKeyOne\":\"data-value-one\",\"dataKeyTwo\":\"data-value-two\"}}}";
         assertThat(requestBody).isEqualTo(expectedValue);
     }
 
     @Test
-    public void shouldBuildResultFromCheckoutResponse() throws Exception {
+    public void shouldBuildResultFromCheckoutResponse() {
         String responseBody = "{\"status\":\"failure\",messages=[\"message-one\",\"message-two\"]}";
         Result result = messageHandler.responseMessageForCheckout(responseBody);
 
@@ -344,66 +345,32 @@ public class JsonMessageHandler1_0Test {
     }
 
     private String errorMessageForSCMConfiguration(String message) {
-        try {
-            messageHandler.responseMessageForSCMConfiguration(message);
-            fail("should have thrown exception");
-        } catch (Exception e) {
-            return e.getMessage();
-        }
-        return null;
+        return assertThatThrownBy(() -> messageHandler.responseMessageForSCMConfiguration(message)).extracting(Throwable::getMessage).actual();
     }
 
     private String errorMessageForSCMView(String message) {
-        try {
-            messageHandler.responseMessageForSCMView(message);
-            fail("should have thrown exception");
-        } catch (Exception e) {
-            return e.getMessage();
-        }
-        return null;
+        return assertThatThrownBy(() -> messageHandler.responseMessageForSCMView(message)).extracting(Throwable::getMessage).actual();
     }
 
+    @SuppressWarnings("unchecked")
     private String errorMessageForSCMRevisions(String message) {
-        try {
-            Map revisionsMap = (Map) new GsonBuilder().create().fromJson(message, Object.class);
-            messageHandler.toSCMRevisions(revisionsMap);
-            fail("should have thrown exception");
-        } catch (Exception e) {
-            return e.getMessage();
-        }
-        return null;
+        Map<String, Object> revisionsMap = (Map<String, Object>) JsonHelper.fromJson(message, Object.class);
+        return assertThatThrownBy(() -> messageHandler.toSCMRevisions(revisionsMap)).extracting(Throwable::getMessage).actual();
     }
 
+    @SuppressWarnings("unchecked")
     private String errorMessageForSCMRevision(String message) {
-        try {
-            Map revisionMap = (Map) new GsonBuilder().create().fromJson(message, Object.class);
-            messageHandler.toSCMRevision(revisionMap);
-            fail("should have thrown exception");
-        } catch (Exception e) {
-            return e.getMessage();
-        }
-        return null;
+        Map<String, Object> revisionMap = (Map<String, Object>) JsonHelper.fromJson(message, Object.class);
+        return assertThatThrownBy(() -> messageHandler.toSCMRevision(revisionMap)).extracting(Throwable::getMessage).actual();
     }
 
     private String errorMessageForEachRevision(String message) {
-        try {
-            Map revisionMap = (Map) new GsonBuilder().create().fromJson(message, Object.class);
-            messageHandler.getScmRevisionFromMap(revisionMap);
-            fail("should have thrown exception");
-        } catch (Exception e) {
-            return e.getMessage();
-        }
-        return null;
+        @SuppressWarnings("unchecked") Map<String, Object> revisionMap = (Map<String, Object>) JsonHelper.fromJson(message, Object.class);
+        return assertThatThrownBy(() -> messageHandler.getScmRevisionFromMap(revisionMap)).extracting(Throwable::getMessage).actual();
     }
 
     private String errorMessageForSCMData(String message) {
-        try {
-            Map dataMap = (Map) new GsonBuilder().create().fromJson(message, Object.class);
-            messageHandler.toMaterialDataMap(dataMap);
-            fail("should have thrown exception");
-        } catch (Exception e) {
-            return e.getMessage();
-        }
-        return null;
+        @SuppressWarnings("unchecked") Map<String, Object> dataMap = (Map<String, Object>) JsonHelper.fromJson(message, Object.class);
+        return assertThatThrownBy(() -> messageHandler.toMaterialDataMap(dataMap)).extracting(Throwable::getMessage).actual();
     }
 }

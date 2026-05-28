@@ -22,11 +22,13 @@ import com.thoughtworks.go.config.ValidationContext;
 import com.thoughtworks.go.config.materials.PasswordAwareMaterial;
 import com.thoughtworks.go.config.materials.ScmMaterialConfig;
 import com.thoughtworks.go.util.command.UrlArgument;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
 
 import java.util.Map;
+import java.util.Objects;
+
+import static org.apache.commons.lang3.StringUtils.isBlank;
 
 @ConfigTag(value = "tfs", label = "TFS")
 public class TfsMaterialConfig extends ScmMaterialConfig implements ParamsAttributeAware, PasswordAwareMaterial {
@@ -79,10 +81,10 @@ public class TfsMaterialConfig extends ScmMaterialConfig implements ParamsAttrib
     public void validateConcreteScmMaterial(ValidationContext validationContext) {
         validateMaterialUrl(this.url);
 
-        if (StringUtils.isBlank(userName)) {
+        if (isBlank(userName)) {
             errors().add(USERNAME, "Username cannot be blank");
         }
-        if (StringUtils.isBlank(projectPath)) {
+        if (isBlank(projectPath)) {
             errors().add(PROJECT_PATH, "Project Path cannot be blank");
         }
         validateEncryptedPassword();
@@ -136,21 +138,10 @@ public class TfsMaterialConfig extends ScmMaterialConfig implements ParamsAttrib
 
         TfsMaterialConfig material = (TfsMaterialConfig) o;
 
-        if (projectPath != null ? !projectPath.equals(material.projectPath) : material.projectPath != null) {
-            return false;
-        }
-        if (url != null ? !url.equals(material.url) : material.url != null) {
-            return false;
-        }
-
-        if (userName != null ? !userName.equals(material.userName) : material.userName != null) {
-            return false;
-        }
-
-        if (domain != null ? !domain.equals(material.domain) : material.domain != null) {
-            return false;
-        }
-        return true;
+        return Objects.equals(projectPath, material.projectPath) &&
+            Objects.equals(url, material.url) &&
+            Objects.equals(userName, material.userName) &&
+            Objects.equals(domain, material.domain);
     }
 
     @Override
@@ -163,28 +154,29 @@ public class TfsMaterialConfig extends ScmMaterialConfig implements ParamsAttrib
         return result;
     }
 
+    @SuppressWarnings("unchecked")
     @Override
     public void setConfigAttributes(Object attributes) {
         if (attributes == null) {
             return;
         }
         super.setConfigAttributes(attributes);
-        Map map = (Map) attributes;
+        Map<String, String> map = (Map<String, String>) attributes;
         if (map.containsKey(URL)) {
-            this.url = new UrlArgument((String) map.get(URL));
+            this.url = new UrlArgument(map.get(URL));
         }
         if (map.containsKey(USERNAME)) {
-            this.userName = (String) map.get(USERNAME);
+            this.userName = map.get(USERNAME);
         }
         if (map.containsKey(DOMAIN)) {
-            this.domain = (String) map.get(DOMAIN);
+            this.domain = map.get(DOMAIN);
         }
         if (map.containsKey(PASSWORD_CHANGED) && "1".equals(map.get(PASSWORD_CHANGED))) {
-            String passwordToSet = (String) map.get(PASSWORD);
+            String passwordToSet = map.get(PASSWORD);
             resetPassword(passwordToSet);
         }
         if (map.containsKey(PROJECT_PATH)) {
-            this.projectPath = (String) map.get(PROJECT_PATH);
+            this.projectPath = map.get(PROJECT_PATH);
         }
 
     }

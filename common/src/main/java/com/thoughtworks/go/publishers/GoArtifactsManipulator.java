@@ -23,13 +23,15 @@ import com.thoughtworks.go.domain.builder.FetchArtifactBuilder;
 import com.thoughtworks.go.remote.AgentIdentifier;
 import com.thoughtworks.go.remote.work.ConsoleOutputTransmitter;
 import com.thoughtworks.go.remote.work.RemoteConsoleAppender;
+import com.thoughtworks.go.util.ArtifactUtil;
 import com.thoughtworks.go.util.FileUtil;
 import com.thoughtworks.go.util.SystemTimeClock;
 import com.thoughtworks.go.util.ZipUtil;
 import com.thoughtworks.go.work.DefaultGoPublisher;
+import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,20 +46,19 @@ import java.util.Collection;
 import java.util.Properties;
 import java.util.zip.Deflater;
 
-import static com.thoughtworks.go.util.ArtifactLogUtil.getConsoleOutputFolderAndFileNameUrl;
-import static com.thoughtworks.go.util.CachedDigestUtils.md5Hex;
 import static com.thoughtworks.go.util.ExceptionUtils.bomb;
-import static com.thoughtworks.go.util.GoConstants.PUBLISH_MAX_RETRIES;
 import static com.thoughtworks.go.util.command.TaggedStreamConsumer.PUBLISH;
 import static com.thoughtworks.go.util.command.TaggedStreamConsumer.PUBLISH_ERR;
-import static org.apache.commons.lang3.StringUtils.removeStart;
+import static org.apache.commons.lang3.StringUtils.isEmpty;
 
 @Component
 public class GoArtifactsManipulator {
+    public static final int PUBLISH_MAX_RETRIES = 3;
+    private static final Logger LOGGER = LoggerFactory.getLogger(GoArtifactsManipulator.class);
+
     private final HttpService httpService;
     private final URLService urlService;
     private final ZipUtil zipUtil;
-    private static final Logger LOGGER = LoggerFactory.getLogger(GoArtifactsManipulator.class);
 
     @Autowired
     public GoArtifactsManipulator(HttpService httpService, URLService urlService, ZipUtil zipUtil) {
@@ -84,7 +85,7 @@ public class GoArtifactsManipulator {
                 File dataToUpload = new File(tmpDir, source.getName() + ".zip");
                 zipUtil.zip(source, dataToUpload, Deflater.BEST_SPEED);
 
-                long size = 0;
+                long size;
                 if (source.isDirectory()) {
                     size = FileUtils.sizeOfDirectory(source);
                 } else {
@@ -119,9 +120,7 @@ public class GoArtifactsManipulator {
                 FileUtils.deleteQuietly(tmpDir);
             }
         }
-        if (lastException != null) {
-            throw new RuntimeException(lastException);
-        }
+        throw new RuntimeException(lastException);
     }
 
     private Properties artifactChecksums(File source, String destPath) throws IOException {
@@ -129,9 +128,9 @@ public class GoArtifactsManipulator {
             return computeChecksumForContentsOfDirectory(source, destPath);
         }
 
-        Properties properties = null;
+        Properties properties;
         try (FileInputStream inputStream = new FileInputStream(source)) {
-            properties = computeChecksumForFile(source.getName(), md5Hex(inputStream), destPath);
+            properties = computeChecksumForFile(source.getName(), DigestUtils.md5Hex(inputStream), destPath);
         }
         return properties;
     }
@@ -140,9 +139,9 @@ public class GoArtifactsManipulator {
         Collection<File> fileStructure = FileUtils.listFiles(directory, null, true);
         Properties checksumProperties = new Properties();
         for (File file : fileStructure) {
-            String filePath = removeStart(file.getAbsolutePath(), directory.getParentFile().getAbsolutePath());
+            String filePath = Strings.CS.removeStart(file.getAbsolutePath(), directory.getParentFile().getAbsolutePath());
             try (FileInputStream inputStream = new FileInputStream(file)) {
-                checksumProperties.setProperty(getEffectiveFileName(destPath, FilenameUtils.separatorsToUnix(filePath)), md5Hex(inputStream));
+                checksumProperties.setProperty(getEffectiveFileName(destPath, FilenameUtils.separatorsToUnix(filePath)), DigestUtils.md5Hex(inputStream));
             }
         }
         return checksumProperties;
@@ -161,7 +160,7 @@ public class GoArtifactsManipulator {
     }
 
     private String removeLeadingSlash(File artifactDest) {
-        return removeStart(FilenameUtils.separatorsToUnix(artifactDest.getPath()), "/");
+        return Strings.CS.removeStart(FilenameUtils.separatorsToUnix(artifactDest.getPath()), "/");
     }
 
 
@@ -181,7 +180,7 @@ public class GoArtifactsManipulator {
     }
 
     private String getDestPath(String file) {
-        if (StringUtils.isEmpty(file)) {
+        if (isEmpty(file)) {
             return "[defaultRoot]";
         } else {
             return file;
@@ -190,7 +189,7 @@ public class GoArtifactsManipulator {
 
     public ConsoleOutputTransmitter createConsoleOutputTransmitter(JobIdentifier jobIdentifier,
                                                                    AgentIdentifier agentIdentifier, Charset consoleLogCharset) {
-        String consoleUrl = urlService.getUploadUrlOfAgent(jobIdentifier, getConsoleOutputFolderAndFileNameUrl());
+        String consoleUrl = urlService.getUploadUrlOfAgent(jobIdentifier, ArtifactUtil.CONSOLE_LOG_FILE_RELATIVE_PATH);
         return new ConsoleOutputTransmitter(new RemoteConsoleAppender(consoleUrl, httpService, consoleLogCharset));
     }
 }

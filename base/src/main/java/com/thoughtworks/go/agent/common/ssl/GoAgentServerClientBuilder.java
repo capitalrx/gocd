@@ -17,8 +17,6 @@ package com.thoughtworks.go.agent.common.ssl;
 
 import com.thoughtworks.go.util.SslVerificationMode;
 import com.thoughtworks.go.util.SystemEnvironment;
-import org.apache.commons.io.FileUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.openssl.PEMDecryptorProvider;
@@ -26,20 +24,28 @@ import org.bouncycastle.openssl.PEMEncryptedKeyPair;
 import org.bouncycastle.openssl.PEMKeyPair;
 import org.bouncycastle.openssl.PEMParser;
 import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
+import org.bouncycastle.openssl.jcajce.JceOpenSSLPKCS8DecryptorProviderBuilder;
 import org.bouncycastle.openssl.jcajce.JcePEMDecryptorProviderBuilder;
+import org.bouncycastle.operator.InputDecryptorProvider;
+import org.bouncycastle.operator.OperatorCreationException;
+import org.bouncycastle.pkcs.PKCS8EncryptedPrivateKeyInfo;
+import org.bouncycastle.pkcs.PKCSException;
 
 import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.security.*;
+import java.nio.file.Files;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import java.security.PrivateKey;
+import java.security.Provider;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.util.List;
 import java.util.UUID;
 
 public abstract class GoAgentServerClientBuilder<T> {
-    protected final SystemEnvironment systemEnvironment;
     protected final File rootCertificate;
     protected final SslVerificationMode sslVerificationMode;
     protected final File agentSslPrivateKey;
@@ -49,8 +55,7 @@ public abstract class GoAgentServerClientBuilder<T> {
 
     public abstract T build() throws Exception;
 
-    GoAgentServerClientBuilder(SystemEnvironment systemEnvironment, File rootCertificate, SslVerificationMode sslVerificationMode, File agentSslCertificate, File agentSslPrivateKey, File agentSslPrivateKeyPassphraseFile) {
-        this.systemEnvironment = systemEnvironment;
+    GoAgentServerClientBuilder(File rootCertificate, SslVerificationMode sslVerificationMode, File agentSslCertificate, File agentSslPrivateKey, File agentSslPrivateKeyPassphraseFile) {
         this.rootCertificate = rootCertificate;
         this.sslVerificationMode = sslVerificationMode;
         this.agentSslCertificate = agentSslCertificate;
@@ -59,10 +64,10 @@ public abstract class GoAgentServerClientBuilder<T> {
     }
 
     GoAgentServerClientBuilder(SystemEnvironment systemEnvironment) {
-        this(systemEnvironment, systemEnvironment.getRootCertFile(), systemEnvironment.getAgentSslVerificationMode(), systemEnvironment.getAgentSslCertificate(), systemEnvironment.getAgentPrivateKeyFile(), systemEnvironment.getAgentSslPrivateKeyPassphraseFile());
+        this(systemEnvironment.getRootCertFile(), systemEnvironment.getAgentSslVerificationMode(), systemEnvironment.getAgentSslCertificate(), systemEnvironment.getAgentPrivateKeyFile(), systemEnvironment.getAgentSslPrivateKeyPassphraseFile());
     }
 
-    KeyStore agentTruststore() throws IOException, CertificateException, KeyStoreException, NoSuchAlgorithmException {
+    KeyStore agentTruststore() throws GeneralSecurityException, IOException {
         KeyStore trustStore = null;
 
         List<X509Certificate> certificates = new CertificateFileParser().certificates(rootCertificate);
@@ -78,7 +83,7 @@ public abstract class GoAgentServerClientBuilder<T> {
         return trustStore;
     }
 
-    KeyStore agentKeystore() throws IOException, GeneralSecurityException {
+    KeyStore agentKeystore() throws GeneralSecurityException, IOException, OperatorCreationException, PKCSException {
         if (this.agentSslCertificate != null && this.agentSslCertificate.exists() && this.agentSslPrivateKey != null && this.agentSslPrivateKey.exists()) {
             return keyStoreFromPem();
         } else {
@@ -86,7 +91,7 @@ public abstract class GoAgentServerClientBuilder<T> {
         }
     }
 
-    private KeyStore keyStoreFromPem() throws IOException, GeneralSecurityException {
+    private KeyStore keyStoreFromPem() throws GeneralSecurityException, IOException, OperatorCreationException, PKCSException {
         KeyStore keyStore = KeyStore.getInstance("JKS");
         keyStore.load(null);
         if (agentSslCertificate != null && agentSslPrivateKey != null) {
@@ -100,28 +105,37 @@ public abstract class GoAgentServerClientBuilder<T> {
         static final Provider INSTANCE = new BouncyCastleProvider();
     }
 
-    private PrivateKey getPrivateKey() throws IOException {
-        PrivateKey privateKey;
+    private PrivateKey getPrivateKey() throws IOException, OperatorCreationException, PKCSException {
         try (PEMParser reader = new PEMParser(new FileReader(this.agentSslPrivateKey, StandardCharsets.UTF_8))) {
             Object pemObject = reader.readObject();
             JcaPEMKeyConverter converter = new JcaPEMKeyConverter().setProvider(BouncyCastleProviderHolder.INSTANCE);
 
-            if (pemObject instanceof PEMEncryptedKeyPair) {
-                PEMDecryptorProvider decProv = new JcePEMDecryptorProviderBuilder()
-                    .setProvider(BouncyCastleProviderHolder.INSTANCE)
-                    .build(passphrase());
-                KeyPair keyPair = converter.getKeyPair(((PEMEncryptedKeyPair) pemObject).decryptKeyPair(decProv));
-                privateKey = keyPair.getPrivate();
-            } else if (pemObject instanceof PEMKeyPair) {
-                KeyPair keyPair = converter.getKeyPair((PEMKeyPair) pemObject);
-                privateKey = keyPair.getPrivate();
-            } else if (pemObject instanceof PrivateKeyInfo privateKeyInfo) {
-                privateKey = converter.getPrivateKey(privateKeyInfo);
-            } else {
-                throw new RuntimeException("Unable to parse key of type " + pemObject.getClass());
-            }
-            return privateKey;
+            return switch (pemObject) {
+                case PEMEncryptedKeyPair pemEncryptedKeyPair ->
+                    converter.getKeyPair(pemEncryptedKeyPair.decryptKeyPair(newPemDecryptorProvider())).getPrivate();
+                case PEMKeyPair pemKeyPair ->
+                    converter.getKeyPair(pemKeyPair).getPrivate();
+                case PKCS8EncryptedPrivateKeyInfo pkcs8EncryptedPrivateKeyInfo ->
+                    converter.getPrivateKey(pkcs8EncryptedPrivateKeyInfo.decryptPrivateKeyInfo(newInputDecryptorProvider()));
+                case PrivateKeyInfo privateKeyInfo ->
+                    converter.getPrivateKey(privateKeyInfo);
+                default -> throw new RuntimeException("Unable to parse key of type " + pemObject.getClass());
+            };
         }
+    }
+
+    private InputDecryptorProvider newInputDecryptorProvider() throws OperatorCreationException, IOException {
+        InputDecryptorProvider decProv = new JceOpenSSLPKCS8DecryptorProviderBuilder()
+            .setProvider(BouncyCastleProviderHolder.INSTANCE)
+            .build(passphrase());
+        return decProv;
+    }
+
+    private PEMDecryptorProvider newPemDecryptorProvider() throws IOException {
+        PEMDecryptorProvider decProv = new JcePEMDecryptorProviderBuilder()
+            .setProvider(BouncyCastleProviderHolder.INSTANCE)
+            .build(passphrase());
+        return decProv;
     }
 
     private List<X509Certificate> agentCertificate() throws IOException, CertificateException {
@@ -130,8 +144,7 @@ public abstract class GoAgentServerClientBuilder<T> {
 
     private char[] passphrase() throws IOException {
         if (agentSslPrivateKeyPassphraseFile != null && agentSslPrivateKeyPassphraseFile.exists()) {
-            String passphrase = FileUtils.readFileToString(agentSslPrivateKeyPassphraseFile, StandardCharsets.UTF_8);
-            return StringUtils.trimToEmpty(passphrase).toCharArray();
+            return Files.readString(agentSslPrivateKeyPassphraseFile.toPath(), StandardCharsets.UTF_8).trim().toCharArray();
         }
         throw new RuntimeException("SSL private key passphrase not specified!");
     }

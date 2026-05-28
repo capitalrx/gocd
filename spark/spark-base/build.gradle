@@ -19,30 +19,51 @@ plugins {
 }
 
 dependencies {
-  implementation project(path: ':app-server', configuration: 'runtimeElements')
-  api project(path: ':common', configuration: 'runtimeElements')
-  api project(path: ':server', configuration: 'runtimeElements')
+  implementation project(':app-server')
+  implementation project(':server')
+  implementation project(':config:config-api')
 
+  implementation project.deps.commonsText
+  implementation project.deps.gson
   implementation platform(project.deps.jacksonBom)
   implementation project.deps.jacksonCore
-  implementation project.deps.jacksonDatabind
+  api project.deps.jacksonDatabind
   implementation project.deps.springWeb
-  implementation project.deps.guava
-
-  api(project.deps.spark) {
-    transitive = false
+  if (project.deps.springWeb) {
+    runtimeOnly project.deps.slf4jJcl // Allow commons-logging replacement
   }
 
+  api(project.deps.spark) {
+    exclude(group: 'org.eclipse.jetty')
+    exclude(group: 'org.eclipse.jetty.websocket')
+  }
+  api project.deps.servletApi
+  implementation project.deps.apacheHttpComponents
+
   testImplementation localGroovy()
-  testImplementation project(path: ':jetty', configuration: 'runtimeElements')
 
   testImplementation project.deps.junit5Api
   testImplementation project.deps.junit5Params
   testRuntimeOnly project.deps.junit5Engine
+  testRuntimeOnly project.deps.junit5PlatformLauncher
 
   testImplementation project.deps.mockitoCore
   testImplementation project.deps.mockitoJunit5
   testImplementation project.deps.assertJ
-  testImplementation project.deps.springTest
-  testImplementation project(path: ':test:http-mocks', configuration: 'runtimeElements')
+
+  testRuntimeOnly project(':jetty')
+
+  testFixturesImplementation localGroovy()
+  testFixturesApi(project.deps.spark) {
+    exclude(group: 'org.eclipse.jetty')
+    exclude(group: 'org.eclipse.jetty.websocket')
+  }
+  testFixturesApi project.deps.servletApi
+  testFixturesApi(testFixtures(project(':test:http-mocks')))
+  testFixturesApi project.deps.springTest
+  testFixturesImplementation project(':server')
+
+  testFixturesApi project.deps.junit5Api
+  testFixturesImplementation project.deps.mockitoCore
+  testFixturesImplementation project.deps.jsonUnit
 }

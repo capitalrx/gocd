@@ -37,10 +37,10 @@ import com.thoughtworks.go.server.service.ConfigRepoService;
 import com.thoughtworks.go.server.service.EntityHashingService;
 import com.thoughtworks.go.server.service.MaterialConfigConverter;
 import com.thoughtworks.go.server.service.result.HttpLocalizedOperationResult;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import spark.Request;
 import spark.Response;
@@ -51,6 +51,8 @@ import static com.thoughtworks.go.api.util.HaltApiResponses.haltBecauseEntityAlr
 import static com.thoughtworks.go.api.util.HaltApiResponses.haltBecauseEtagDoesNotMatch;
 import static com.thoughtworks.go.config.policy.SupportedEntity.CONFIG_REPO;
 import static com.thoughtworks.go.util.CachedDigestUtils.sha512_256Hex;
+import static java.net.HttpURLConnection.HTTP_CONFLICT;
+import static java.net.HttpURLConnection.HTTP_CREATED;
 import static java.util.stream.Collectors.toCollection;
 import static spark.Spark.*;
 
@@ -78,7 +80,7 @@ public class ConfigReposControllerV4 extends ApiController implements SparkSprin
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before("", mimeType, this::setContentType);
             before("", mimeType, this::verifyContentType);
@@ -190,10 +192,10 @@ public class ConfigReposControllerV4 extends ApiController implements SparkSprin
     String triggerUpdate(Request req, Response res) {
         MaterialConfig materialConfig = repoFromRequest(req).getRepo();
         if (materialUpdateService.updateMaterial(converter.toMaterial(materialConfig))) {
-            res.status(HttpStatus.CREATED.value());
+            res.status(HTTP_CREATED);
             return MessageJson.create("OK");
         } else {
-            res.status(HttpStatus.CONFLICT.value());
+            res.status(HTTP_CONFLICT);
             return MessageJson.create("Update already in progress.");
         }
     }
@@ -210,7 +212,7 @@ public class ConfigReposControllerV4 extends ApiController implements SparkSprin
             return notModified(res);
         }
 
-        return jsonizeAsTopLevelObject(req, (w) -> PartialConfigRepresenter.toJSON(w, def));
+        return jsonizeAsTopLevelObject(req, w -> PartialConfigRepresenter.toJSON(w, def));
     }
 
     private ConfigRepoConfig repoFromRequest(Request req) {

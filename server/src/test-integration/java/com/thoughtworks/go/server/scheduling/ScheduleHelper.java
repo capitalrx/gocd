@@ -36,7 +36,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -89,14 +88,14 @@ public class ScheduleHelper {
     }
 
     public ServerHealthState manuallySchedulePipelineWithRealMaterials(String pipeline, Username username) throws Exception {
-        final HashMap<String, String> revisions = new HashMap<>();
+        final Map<String, String> revisions = new HashMap<>();
         return manuallySchedulePipelineWithRealMaterials(pipeline, username, revisions);
     }
 
     public ServerHealthState manuallySchedulePipelineWithRealMaterials(String pipeline, Username username, Map<String, String> pegging) throws Exception {
         updateMaterials(pipeline);
         ServerHealthStateOperationResult result = new ServerHealthStateOperationResult();
-        final HashMap<String, String> environmentVariables = new HashMap<>();
+        final Map<String, String> environmentVariables = new HashMap<>();
         Map<String, String> secureEnvironmentVariables = new HashMap<>();
         pipelineScheduler.manualProduceBuildCauseAndSave(pipeline, username, new ScheduleOptions(pegging, environmentVariables, secureEnvironmentVariables), result);
         if (result.canContinue()) {
@@ -128,7 +127,7 @@ public class ScheduleHelper {
         } else {
             await()
                 .atMost(20, TimeUnit.SECONDS)
-                .untilAsserted(() -> assertThat(scheduleCompleteListener.pipelines).containsAll(List.of(pipelines)));
+                .untilAsserted(() -> assertThat(scheduleCompleteListener.pipelines).contains(pipelines));
 
             setWaitTime(System.currentTimeMillis() - startTime);
         }

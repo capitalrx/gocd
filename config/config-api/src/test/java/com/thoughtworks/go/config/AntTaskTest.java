@@ -24,7 +24,7 @@ public class AntTaskTest {
     private AntTask antTask;
 
     @BeforeEach
-    public void setup() throws Exception {
+    public void setup() {
         antTask = new AntTask();
     }
 
@@ -42,7 +42,7 @@ public class AntTaskTest {
 
     @Test
     public void shouldNotSetTargetOnBuilderWhenNotSet() {
-        assertThat(antTask.arguments()).isEqualTo("");
+        assertThat(antTask.arguments()).isEmpty();
     }
 
     @Test

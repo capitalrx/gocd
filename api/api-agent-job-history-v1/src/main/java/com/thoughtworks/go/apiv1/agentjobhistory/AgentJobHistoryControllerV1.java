@@ -28,6 +28,7 @@ import com.thoughtworks.go.server.service.JobInstanceService;
 import com.thoughtworks.go.server.ui.JobInstancesModel;
 import com.thoughtworks.go.server.ui.SortOrder;
 import com.thoughtworks.go.server.util.Pagination;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,7 +70,7 @@ public class AgentJobHistoryControllerV1 extends ApiController implements SparkS
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before("", mimeType, this::setContentType);
             before("/*", mimeType, this::setContentType);
@@ -84,13 +85,13 @@ public class AgentJobHistoryControllerV1 extends ApiController implements SparkS
 
         String uuid = request.params(":uuid");
 
-        Integer offset = getOffset(request);
-        Integer pageSize = getPageSize(request);
+        int offset = getOffset(request);
+        int pageSize = getPageSize(request);
         JobInstanceService.JobHistoryColumns column = getSortColumn(request);
         SortOrder sortOrder = getSortOrder(request);
 
-        Integer total = jobInstanceService.totalCompletedJobsCountOn(uuid);
-        Pagination pagination = Pagination.pageStartingAt(offset, total, pageSize);
+        int total = jobInstanceService.totalCompletedJobsCountOn(uuid);
+        Pagination pagination = Pagination.pageByOffset(offset, total, pageSize);
 
         AgentInstance agent = agentService.findAgent(uuid);
         if (agent.isNullAgent()) {
@@ -116,10 +117,11 @@ public class AgentJobHistoryControllerV1 extends ApiController implements SparkS
         }
     }
 
-    protected Integer getPageSize(Request request) {
-        Integer offset;
+    @Override
+    protected int getPageSize(Request request) {
+        int offset;
         try {
-            offset = Integer.valueOf(request.queryParamOrDefault("page_size", "50"));
+            offset = Integer.parseInt(request.queryParamOrDefault("page_size", "50"));
             if (offset < 10 || offset > 100) {
                 throw new BadRequestException(BAD_PAGE_SIZE_MSG);
             }
@@ -129,10 +131,10 @@ public class AgentJobHistoryControllerV1 extends ApiController implements SparkS
         return offset;
     }
 
-    private Integer getOffset(Request request) {
-        Integer offset;
+    private int getOffset(Request request) {
+        int offset;
         try {
-            offset = Integer.valueOf(request.queryParamOrDefault("offset", "0"));
+            offset = Integer.parseInt(request.queryParamOrDefault("offset", "0"));
             if (offset < 0) {
                 throw new BadRequestException(BAD_OFFSET_MSG);
             }

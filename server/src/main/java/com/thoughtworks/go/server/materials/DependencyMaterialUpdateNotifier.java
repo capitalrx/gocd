@@ -77,12 +77,7 @@ public class DependencyMaterialUpdateNotifier implements StageStatusListener, Co
         goConfigService.register(pipelineConfigChangedListener());
         materialUpdateService.registerMaterialUpdateCompleteListener(this);
 
-        updateMaterialsOnIntialization();
-    }
-
-    @Override
-    public void startDaemon() {
-
+        updateMaterialsOnInitialization();
     }
 
     @Override
@@ -133,7 +128,9 @@ public class DependencyMaterialUpdateNotifier implements StageStatusListener, Co
     }
 
     private void updateMaterial(Material material) {
-        if (skipUpdate) return;
+        if (skipUpdate) {
+            return;
+        }
 
         try {
             if (!materialUpdateService.updateMaterial(material)) {
@@ -146,7 +143,7 @@ public class DependencyMaterialUpdateNotifier implements StageStatusListener, Co
         }
     }
 
-    private void updateMaterialsOnIntialization() {
+    private void updateMaterialsOnInitialization() {
         for (Material material : this.dependencyMaterials.values()) {
             updateMaterial(material);
         }
@@ -159,10 +156,10 @@ public class DependencyMaterialUpdateNotifier implements StageStatusListener, Co
 
         Collection<Material> materialsAfterConfigChange = dependencyMaterials.values();
 
-        Collection newMaterials = CollectionUtils.subtract(materialsAfterConfigChange, materialsBeforeConfigChange);
+        Collection<Material> newMaterials = CollectionUtils.subtract(materialsAfterConfigChange, materialsBeforeConfigChange);
 
-        for (Object material : newMaterials) {
-            updateMaterial((Material) material);
+        for (Material material : newMaterials) {
+            updateMaterial(material);
         }
     }
 

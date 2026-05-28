@@ -32,9 +32,10 @@ import com.thoughtworks.go.config.policy.SupportedEntity;
 import com.thoughtworks.go.server.service.ClusterProfilesService;
 import com.thoughtworks.go.server.service.EntityHashingService;
 import com.thoughtworks.go.server.service.result.HttpLocalizedOperationResult;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import spark.Request;
@@ -68,7 +69,7 @@ public class ClusterProfilesControllerV1 extends ApiController implements SparkS
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before("", mimeType, this::setContentType);
             before("/*", mimeType, this::setContentType);
@@ -122,7 +123,7 @@ public class ClusterProfilesControllerV1 extends ApiController implements SparkS
         return writerForTopLevelObject(request, response, jsonWriter(clusterProfile));
     }
 
-    public String create(Request request, Response response) throws IOException {
+    public String create(Request request, Response response) {
         ClusterProfile clusterProfile = buildEntityFromRequestBody(request);
         haltIfEntityWithSameIdExists(clusterProfile);
 
@@ -141,7 +142,7 @@ public class ClusterProfilesControllerV1 extends ApiController implements SparkS
         return handleSimpleMessageResponse(res, result);
     }
 
-    public String update(Request request, Response response) throws IOException {
+    public String update(Request request, Response response) {
         final String profileId = request.params("cluster_id");
         final ClusterProfile existingClusterProfile = fetchEntityFromConfig(profileId);
         final ClusterProfile newClusterProfile = buildEntityFromRequestBody(request);
@@ -186,7 +187,7 @@ public class ClusterProfilesControllerV1 extends ApiController implements SparkS
     }
 
     private boolean isRenameAttempt(String profileIdFromRequestParam, String profileIdFromRequestBody) {
-        return !StringUtils.equals(profileIdFromRequestBody, profileIdFromRequestParam);
+        return !Strings.CS.equals(profileIdFromRequestBody, profileIdFromRequestParam);
     }
 
     private void haltIfEntityWithSameIdExists(ClusterProfile clusterProfile) {

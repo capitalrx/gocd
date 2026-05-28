@@ -59,14 +59,6 @@ public class PipelineModel {
         return pipelineName;
     }
 
-    public boolean hasNewRevisions() {
-        return getLatestPipelineInstance().hasNewRevisions();
-    }
-
-    public boolean hasNeverCheckedForRevisions() {
-        return getLatestPipelineInstance().hasNeverCheckedForRevisions();
-    }
-
     /**
      * Note: this check should be part of the scheduling checker.
      * We will refactor it down to that point.
@@ -76,7 +68,7 @@ public class PipelineModel {
     }
 
     public PipelineInstanceModel getLatestPipelineInstance() {
-        return activePipelineInstances.first();
+        return activePipelineInstances.getFirst();
     }
 
     public PipelineInstanceModels getActivePipelineInstances() {
@@ -93,21 +85,14 @@ public class PipelineModel {
         }
 
         PipelineModel that = (PipelineModel) o;
-
-        if (canForce != that.canForce) {
-            return false;
-        }
-        if (!activePipelineInstances.equals(that.activePipelineInstances)) {
-            return false;
-        }
-
-        return true;
+        return canForce == that.canForce &&
+            activePipelineInstances.equals(that.activePipelineInstances);
     }
 
     @Override
     public int hashCode() {
-        int result = (canForce ? 1 : 0);
-        result = 31 * result + (activePipelineInstances.hashCode());
+        int result = canForce ? 1 : 0;
+        result = 31 * result + activePipelineInstances.hashCode();
         return result;
     }
 

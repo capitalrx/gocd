@@ -15,19 +15,19 @@
  */
 package com.thoughtworks.go.domain;
 
-import ch.qos.logback.classic.Level;
 import com.thoughtworks.go.agent.HttpService;
 import com.thoughtworks.go.util.LogFixture;
 import com.thoughtworks.go.util.TestingClock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.event.Level;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.HttpURLConnection;
 import java.net.SocketException;
 
 import static com.thoughtworks.go.util.LogFixture.logFixtureFor;
-import static javax.servlet.http.HttpServletResponse.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -40,7 +40,7 @@ public class DownloadActionTest {
     private StubGoPublisher publisher;
 
     @BeforeEach
-    public void setUp() throws Exception {
+    public void setUp() {
         clock = new TestingClock();
         fetchHandler = mock(FetchHandler.class);
         publisher = new StubGoPublisher();
@@ -79,7 +79,7 @@ public class DownloadActionTest {
     }
 
     @Test
-    public void shouldFailAfterFourthTryWhenDownloadFails() throws Exception {
+    public void shouldFailAfterFourthTryWhenDownloadFails() {
         try (LogFixture logging = logFixtureFor(DownloadAction.class, Level.DEBUG)) {
             FailSometimesHttpService httpService = new FailSometimesHttpService(99);
             try {
@@ -98,7 +98,7 @@ public class DownloadActionTest {
         HttpService httpService = mock(HttpService.class);
         StubGoPublisher goPublisher = new StubGoPublisher();
 
-        when(httpService.download("foo", fetchHandler)).thenReturn(SC_NOT_MODIFIED);
+        when(httpService.download("foo", fetchHandler)).thenReturn(HttpURLConnection.HTTP_NOT_MODIFIED);
 
         new DownloadAction(httpService, goPublisher, clock).perform("foo", fetchHandler);
 
@@ -124,9 +124,9 @@ public class DownloadActionTest {
         public int download(String url, FetchHandler handler) {
             timesCalled += 1;
             if (timesCalled < count) {
-                return SC_ACCEPTED;
+                return HttpURLConnection.HTTP_ACCEPTED;
             } else {
-                return SC_OK;
+                return HttpURLConnection.HTTP_OK;
             }
         }
     }
@@ -159,7 +159,7 @@ public class DownloadActionTest {
             if (timesCalled <= count) {
                 throw new SocketException("Connection Reset");
             } else {
-                return SC_OK;
+                return HttpURLConnection.HTTP_OK;
             }
         }
     }

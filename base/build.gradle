@@ -14,30 +14,48 @@
  * limitations under the License.
  */
 
+import com.thoughtworks.go.build.GoVersions
+
 description = 'GoCD Base'
 
-dependencies {
-  compileOnly project.deps.bouncyCastle
-  compileOnly project.deps.bouncyCastlePkix
-
-  api project.deps.commonsIO
-  api project.deps.commonsLang3
-  api(project.deps.apacheHttpComponents) {
-    exclude(module: 'commons-codec')
-    exclude(module: 'commons-logging')
+java {
+  // For use of the LogConfigurator or LogHelper
+  registerFeature('logging') {
+    usingSourceSet(sourceSets.create('logging'))
   }
-  api project.deps.jodaTime
-  api project.deps.slf4jJcl
-  compileOnly project.deps.logback
-  testImplementation project.deps.logback
 
+  // For use of the GoAgentServerClientBuilder
+  registerFeature('agentClient') {
+    usingSourceSet(sourceSets.create('agentClient'))
+  }
+}
+
+CapabilitySupport.extendMain(project, 'logging', 'agentClient')
+
+dependencies {
+  api project.deps.slf4jApi
+  loggingApi project.deps.logback
+
+  agentClientApi project.deps.logback
+  agentClientImplementation project.deps.bouncyCastle
+  agentClientImplementation project.deps.bouncyCastlePkix
+
+  agentClientImplementation(project.deps.apacheHttpComponents) {
+    exclude(module: 'commons-codec')
+  }
+  if (project.deps.apacheHttpComponents) {
+    agentClientRuntimeOnly project.deps.slf4jJcl // Allow commons-logging replacement
+  }
+
+  compileOnly project.deps.jakartaAnnotation
   compileOnly project.deps.jetBrainsAnnotations
 
-  testRuntimeOnly project.deps.bouncyCastle
-  testRuntimeOnly project.deps.bouncyCastlePkix
-  testImplementation project(path: ':test:test-utils', configuration: 'runtimeElements')
+  testImplementation(testFixtures(project(':test:test-utils')))
+  testImplementation(testFixtures(project(':agent-common')))
   testImplementation project.deps.junit5Api
   testRuntimeOnly project.deps.junit5Engine
+  testRuntimeOnly project.deps.junit5PlatformLauncher
+  testImplementation project.deps.junit5Params
   testImplementation project.deps.systemStubs
   testImplementation project.deps.mockitoCore
   testImplementation project.deps.assertJ
@@ -59,36 +77,32 @@ clean {
   delete(generatedResourcesOutput)
 }
 
-task generateResources {
+tasks.register('generateResources', Copy) {
   inputs.dir(generatedResourcesInput)
   outputs.dir(generatedResourcesOutput)
 
+  def goVersions = project.goVersions as GoVersions
   def props = [
-    'goVersion'    : rootProject.goVersion,
-    'distVersion'  : rootProject.distVersion,
-    'fullVersion'  : rootProject.fullVersion,
-    'gitRevision'  : rootProject.gitRevision,
+    'goVersion'    : goVersions.goVersion,
+    'distVersion'  : goVersions.distVersion,
+    'fullVersion'  : goVersions.fullVersion,
+    'gitRevision'  : goVersions.gitRevision,
   ]
-
   inputs.properties(props)
 
   doFirst {
-    project.delete(generatedResourcesOutput)
+    delete(generatedResourcesOutput)
     generatedResourcesOutput.mkdirs()
+  }
 
-    project.copy {
-      into generatedResourcesOutput
-      from(generatedResourcesInput) {
-        expand(props)
-      }
-    }
+  into generatedResourcesOutput
+  from(generatedResourcesInput) {
+    expand(props)
   }
 }
+checkLicenseMain.dependsOn generateResources
+processResources.dependsOn generateResources
 
-processResources {
-  dependsOn generateResources
-}
-
-task prepare {
+tasks.register('prepare') {
   dependsOn generateResources
 }

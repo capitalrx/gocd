@@ -23,11 +23,14 @@ import com.thoughtworks.go.domain.exception.ValidationException;
 import com.thoughtworks.go.domain.materials.ValidationBean;
 import com.thoughtworks.go.server.domain.Username;
 import com.thoughtworks.go.validation.Validator;
-import org.apache.commons.lang3.StringUtils;
+import org.jetbrains.annotations.VisibleForTesting;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 
 import static java.lang.String.format;
+import static org.apache.commons.lang3.StringUtils.trim;
 
 public class User extends PersistentObject {
     private String name;
@@ -46,28 +49,25 @@ public class User extends PersistentObject {
     }
 
     public User(String name, String displayName, String email) {
-        this(name, displayName, new String[]{""}, email, false);
+        this(name, displayName, "", email, false);
     }
 
-    public User(String name, List<String> matcher, String email, boolean emailMe) {
-        this(name, matcher.toArray(new String[0]), email, emailMe);
-    }
-
-    public User(String name, String[] matcher, String email, boolean emailMe) {
+    public User(String name, String matcher, String email, boolean emailMe) {
         this(name, "", matcher, email, emailMe);
     }
 
-    public User(String name, String displayName, String[] matcher, String email, boolean emailMe) {
+    public User(String name, String displayName, String matcher, String email, boolean emailMe) {
         setName(name);
-        setMatcher(new Matcher(matcher).toString());
-        setEmail(email);
         setDisplayName(displayName);
+        setMatcher(matcher);
+        setEmail(email);
         this.enabled = true;
         this.emailMe = emailMe;
     }
 
+    @SuppressWarnings("CopyConstructorMissesField")
     public User(User user) {
-        this(user.name, user.displayName, new String[]{user.matcher}, user.email, user.emailMe);
+        this(user.name, user.displayName, user.matcher, user.email, user.emailMe);
         this.enabled = user.enabled;
         this.id = user.id;
         for (NotificationFilter filter : user.notificationFilters) {
@@ -96,26 +96,19 @@ public class User extends PersistentObject {
     }
 
     public void setName(String name) {
-        this.name = StringUtils.trim(name);
+        this.name = trim(name);
     }
 
     public Username getUsername() {
         return Username.valueOf(name);
     }
 
-    /**
-     * only used by ibatis
-     *
-     * @java.lang.Deprecated
-     */
     public String getMatcher() {
         return matcher;
     }
 
     public List<String> getMatchers() {
-        List<String> matchers = new Matcher(matcher).toCollection();
-        Collections.sort(matchers);
-        return matchers;
+        return new Matcher(matcher).toCollection();
     }
 
     public String getEmail() {
@@ -123,33 +116,11 @@ public class User extends PersistentObject {
     }
 
     public void setEmail(String email) {
-        this.email = StringUtils.trim(email);
+        this.email = trim(email);
     }
 
     public void setMatcher(String matcher) {
-        this.matcher = new Matcher(matcher).toString();
-    }
-
-    boolean matchModification(MaterialRevisions materialRevisions) {
-        if (StringUtils.isEmpty(this.matcher)) {
-            return false;
-        }
-        return materialRevisions.containsMyCheckin(new Matcher(matcher));
-    }
-
-    public boolean matchNotification(StageConfigIdentifier stageIdentifier, StageEvent event,
-                                     MaterialRevisions materialRevisions) {
-        if (!shouldSendEmailToMe()) {
-            return false;
-        }
-        for (NotificationFilter filter : notificationFilters) {
-            if (filter.matchStage(stageIdentifier, event)) {
-                if (filter.isAppliedOnAllCheckins() || matchModification(materialRevisions)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        this.matcher = Matcher.normalize(matcher);
     }
 
     @Override
@@ -162,25 +133,12 @@ public class User extends PersistentObject {
         }
 
         User user = (User) o;
-        if (emailMe != user.emailMe) {
-            return false;
-        }
-        if (enabled != user.enabled) {
-            return false;
-        }
-        if (email != null ? !email.equals(user.email) : user.email != null) {
-            return false;
-        }
-        if (matcher != null ? !matcher.equals(user.matcher) : user.matcher != null) {
-            return false;
-        }
-        if (name != null ? !name.equals(user.name) : user.name != null) {
-            return false;
-        }
-        if (displayName != null ? !displayName.equals(user.displayName) : user.displayName != null) {
-            return false;
-        }
-        return true;
+        return emailMe == user.emailMe &&
+            enabled == user.enabled &&
+            Objects.equals(email, user.email) &&
+            Objects.equals(matcher, user.matcher) &&
+            Objects.equals(name, user.name) &&
+            Objects.equals(displayName, user.displayName);
     }
 
     @Override
@@ -208,21 +166,6 @@ public class User extends PersistentObject {
         this.notificationFilters = notificationFilters;
     }
 
-    private boolean shouldSendEmailToMe() {
-        return isEmailMe() && !StringUtils.isEmpty(email);
-    }
-
-    public void populateModel(Map<String, Object> model) {
-        model.put("matchers", matcher());
-        model.put("email", email);
-        model.put("emailMe", emailMe);
-        model.put("notificationFilters", notificationFilters);
-    }
-
-    public Matcher matcher() {
-        return new Matcher(matcher);
-    }
-
     private void validate(Validator<String> validator, String valueToValidate) throws ValidationException {
         ValidationBean validationBean = validator.validate(valueToValidate);
         if (!validationBean.isValid()) {
@@ -248,11 +191,15 @@ public class User extends PersistentObject {
     }
 
     public void disable() {
-        this.enabled = false;
+        setEnabled(false);
     }
 
     public void enable() {
-        this.enabled = true;
+        setEnabled(true);
+    }
+
+    public void setEnabled(boolean value) {
+        this.enabled = value;
     }
 
     public boolean isAnonymous() {
@@ -265,42 +212,48 @@ public class User extends PersistentObject {
     }
 
     private void checkForDuplicates(NotificationFilter another) {
-        for (NotificationFilter filter : notificationFilters) {
-            if (filter.include(another)) {
+        notificationFilters.stream()
+            .filter(f -> f.include(another))
+            .findFirst()
+            .ifPresent(filter -> {
                 String message = format("Duplicate notification filter found for: {pipeline: \"%s\", stage: \"%s\", event: \"%s\"}",
                     filter.getPipelineName(), filter.getStageName(), filter.getEvent());
                 filter.addError("pipelineName", message);
                 another.addError("pipelineName", message);
                 throw new UncheckedValidationException(message);
-            }
-        }
+            });
     }
 
     public void updateNotificationFilter(NotificationFilter notificationFilter) {
-        Optional<NotificationFilter> optionalFilter = notificationFilters.stream()
-            .filter(filter -> filter.getId() == notificationFilter.getId())
-            .findFirst();
-
-        if (optionalFilter.isEmpty()) {
+        if (!notificationFilters.removeIf(filter -> filter.getId() == notificationFilter.getId())) {
             throw new RecordNotFoundException(EntityType.NotificationFilter, notificationFilter.getId());
         }
-
-        notificationFilters.remove(optionalFilter.get());
         checkForDuplicates(notificationFilter);
         notificationFilters.add(notificationFilter);
     }
 
-    public void removeNotificationFilter(final long filterId) {
-        List<NotificationFilter> toBeDeleted = notificationFilters.stream().filter(filter1 -> filter1.getId() == filterId).toList();
-        notificationFilters.removeAll(toBeDeleted);
+    public void removeNotificationFilter(long filterId) {
+        notificationFilters.removeIf(filter1 -> filter1.getId() == filterId);
     }
 
-    public boolean hasSubscribedFor(String pipelineName, String stageName) {
-        for (NotificationFilter notificationFilter : notificationFilters) {
-            if (notificationFilter.appliesTo(pipelineName, stageName)) {
-                return true;
-            }
-        }
-        return false;
+    public boolean hasSubscribedFor(StageEvent event, StageConfigIdentifier stageIdentifier) {
+        return shouldSendEmail() && notificationFilters.stream().anyMatch(filter -> filter.appliesTo(event, stageIdentifier));
+    }
+
+    public boolean hasSubscribedFor(StageConfigIdentifier stageIdentifier, StageEvent event, MaterialRevisions materialRevisions) {
+        return shouldSendEmail() &&
+            notificationFilters.stream().anyMatch(filter ->
+                filter.appliesTo(event, stageIdentifier) &&
+                    (filter.isAppliedOnAllCheckins() || matchModification(materialRevisions)));
+    }
+
+    private boolean shouldSendEmail() {
+        return isEmailMe() && email != null && !email.isEmpty();
+    }
+
+    @VisibleForTesting
+    boolean matchModification(MaterialRevisions materialRevisions) {
+        return this.matcher != null && !this.matcher.isEmpty() &&
+            materialRevisions.containsMyCheckin(new Matcher(matcher));
     }
 }

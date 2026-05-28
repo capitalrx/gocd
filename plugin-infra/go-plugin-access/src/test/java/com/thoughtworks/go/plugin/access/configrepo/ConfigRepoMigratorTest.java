@@ -20,8 +20,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
-
 import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -64,7 +62,7 @@ class ConfigRepoMigratorTest {
 
         String transformedJSON = migrator.migrate(oldJSON, 2);
 
-        String oldJSONWithVersionUpdatedForComparison = oldJSON.replaceAll("\"target_version\":\"1\"", "\"target_version\":\"2\"");
+        String oldJSONWithVersionUpdatedForComparison = oldJSON.replace("\"target_version\":\"1\"", "\"target_version\":\"2\"");
         assertThatJson(oldJSONWithVersionUpdatedForComparison).isEqualTo(transformedJSON);
     }
 
@@ -207,7 +205,7 @@ class ConfigRepoMigratorTest {
     @Nested
     class MigrateV9ToV10 {
         @Test
-        void shouldReplaceWhitelistWithIncludes() throws IOException {
+        void shouldReplaceWhitelistWithIncludes() {
             ConfigRepoDocumentMother documentMother = new ConfigRepoDocumentMother();
 
             String oldJSON = documentMother.v9WithWhitelist();
@@ -221,7 +219,7 @@ class ConfigRepoMigratorTest {
     @Nested
     class MigrateV10ToV11 {
         @Test
-        void shouldAddDefaultEchoTask() throws IOException {
+        void shouldAddDefaultEchoTask() {
             ConfigRepoDocumentMother documentMother = new ConfigRepoDocumentMother();
 
             String oldJSON = documentMother.v10WithoutTasks();

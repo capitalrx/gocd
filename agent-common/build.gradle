@@ -16,16 +16,44 @@
 
 description = 'GoCD Agent Common Utilities'
 
+java {
+  // For use of the GoAgentServerClientBuilder
+  registerFeature('agentClient') {
+    usingSourceSet(sourceSets.create('agentClient'))
+  }
+}
+CapabilitySupport.extendMain(project, 'agentClient')
+
 dependencies {
   annotationProcessor project.deps.lombok
   compileOnly project.deps.lombok
 
-  api project(path: ':base', configuration: 'runtimeElements')
-  api project.deps.jcommander
-  runtimeOnly project.deps.logback
+  api(project(':base')) { capabilities { requireFeature('logging') } }
+  agentClientApi(project(':base')) { capabilities { requireFeature('agent-client') } }
+  implementation project.deps.jcommander
+  agentClientRuntimeOnly project.deps.jcommander
+
+  agentClientImplementation(project.deps.apacheHttpComponents) {
+    exclude(module: 'commons-codec')
+  }
+  if (project.deps.apacheHttpComponents) {
+    agentClientRuntimeOnly project.deps.slf4jJcl // Allow commons-logging replacement
+  }
 
   testImplementation project.deps.mockitoCore
-  testImplementation project(path: ':test:test-utils', configuration: 'runtimeElements')
+  testImplementation(testFixtures(project(':test:test-utils')))
   testImplementation project.deps.junit5Api
   testRuntimeOnly project.deps.junit5Engine
+  testRuntimeOnly project.deps.junit5PlatformLauncher
+  testImplementation project.deps.assertJ
+
+  testFixturesImplementation(testFixtures(project(':test:test-utils')))
+  testFixturesImplementation project.deps.jetty
+  testFixturesImplementation project.deps.jettyUtil
+  testFixturesImplementation project.deps.jettyServlet
+  testFixturesImplementation project.deps.jettyWebapp
+
+  testFixturesApi project.deps.assertJ
+  testFixturesApi enforcedPlatform(project.deps.junit5Bom)
+  testFixturesApi project.deps.junit5Api
 }

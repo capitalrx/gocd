@@ -60,12 +60,12 @@ class PipelineRepresenterTest {
     assertThatJson(json).isEqualTo([
       _links                : [
         self: [href: 'http://test.host/go/api/pipelines/pipeline_name/history'],
-        doc : [href: 'https://api.go.cd/current/#pipelines']
+        doc : [href: 'https://api.gocd.org/current/#pipelines']
       ],
       _embedded             : [
         instances: [
           toObject({
-            PipelineInstanceRepresenter.toJSON(it, pipeline.model().activePipelineInstances.first(), pipeline, username)
+            PipelineInstanceRepresenter.toJSON(it, pipeline.model().activePipelineInstances.getFirst(), pipeline, username)
           })
         ]
       ],

@@ -41,6 +41,7 @@ import java.nio.charset.Charset;
 import java.text.SimpleDateFormat;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import static com.thoughtworks.go.util.ExceptionUtils.bomb;
@@ -49,6 +50,7 @@ import static java.lang.String.format;
 
 public class BuildWork implements Work {
     private static final Logger LOGGER = LoggerFactory.getLogger(BuildWork.class);
+    private static final JobIdentifier INVALID_IDENTIFIER = new JobIdentifier("Unknown", 0, "Unknown", "Unknown", "Unknown", "Unknown", -1L);
 
     private final BuildAssignment assignment;
 
@@ -86,7 +88,7 @@ public class BuildWork implements Work {
 
     @Override
     public void doWork(EnvironmentVariableContext environmentVariableContext, AgentWorkContext agentWorkContext) {
-        LOGGER.info("Executing received BuildWork job...");
+        LOGGER.info("Executing received job BuildWork...");
         initialize(agentWorkContext);
         try {
             JobResult result = build(environmentVariableContext, agentWorkContext.getAgentIdentifier(), agentWorkContext.getScmExtension());
@@ -96,8 +98,9 @@ public class BuildWork implements Work {
         } catch (Exception e) {
             reportFailure(e);
         } finally {
-            goPublisher.stop();
+            goPublisher.close();
         }
+        LOGGER.info("Job BuildWork completed.");
     }
 
     private void reportFailure(Exception e) {
@@ -126,7 +129,7 @@ public class BuildWork implements Work {
             return null;
         }
 
-        goPublisher.consumeLineWithPrefix(format("Job Started: %s\n", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss z").format(timeProvider.currentTime())));
+        goPublisher.consumeLineWithPrefix(format("Job Started: %s\n", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss z").format(timeProvider.currentUtilDate())));
 
         prepareJob(agentIdentifier, scmExtension);
 
@@ -148,7 +151,7 @@ public class BuildWork implements Work {
         ConsoleOutputStreamConsumer safeOutput = new LabeledOutputStreamConsumer(DefaultGoPublisher.PREP, DefaultGoPublisher.PREP_ERR, safeOutputStreamConsumer(environmentVariableContext));
         for (int i = 0; i < report.size(); i++) {
             String line = report.get(i);
-            safeOutput.stdOutput((i == report.size() - 1) ? line + "\n" : line);
+            safeOutput.stdOutput(i == report.size() - 1 ? line + "\n" : line);
         }
     }
 
@@ -238,10 +241,7 @@ public class BuildWork implements Work {
     }
 
     public JobIdentifier identifierForLogging() {
-        if (assignment == null || assignment.getJobIdentifier() == null) {
-            return JobIdentifier.invalidIdentifier("Unknown", "Unknown", "Unknown", "Unknown", "Unknown");
-        }
-        return assignment.getJobIdentifier();
+        return Optional.ofNullable(assignment).map(BuildAssignment::getJobIdentifier).orElse(INVALID_IDENTIFIER);
     }
 
     @Override
@@ -268,7 +268,7 @@ public class BuildWork implements Work {
     @Override
     public int hashCode() {
         int result;
-        result = (assignment != null ? assignment.hashCode() : 0);
+        result = assignment != null ? assignment.hashCode() : 0;
         result = 31 * result + (goPublisher != null ? goPublisher.hashCode() : 0);
         result = 31 * result + (timeProvider != null ? timeProvider.hashCode() : 0);
         return result;

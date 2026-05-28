@@ -33,7 +33,7 @@ public class PluginRequestHelperTest {
     private PluginManager pluginManager;
     private PluginRequestHelper helper;
     private boolean[] isSuccessInvoked;
-    private String pluginId = "pid";
+    private final String pluginId = "pid";
     private GoPluginApiResponse response;
     private final String requestName = "req";
     private final String extensionName = "some-extension";
@@ -51,7 +51,7 @@ public class PluginRequestHelperTest {
     void shouldNotInvokeSuccessBlockOnFailureResponse() {
         when(response.responseCode()).thenReturn(DefaultGoApiResponse.INTERNAL_ERROR);
         when(response.responseBody()).thenReturn("junk");
-        when(pluginManager.submitTo(eq(pluginId), eq(extensionName), any(GoPluginApiRequest.class))).thenReturn(response);
+        when(pluginManager.submitTo(eq(pluginId), eq(extensionName), any())).thenReturn(response);
         try {
             helper.submitRequest(pluginId, requestName, new DefaultPluginInteractionCallback<>() {
                 @Override
@@ -64,14 +64,14 @@ public class PluginRequestHelperTest {
         } catch (Exception e) {
             assertThat(e.getMessage()).isEqualTo("The plugin sent a response that could not be understood by Go. Plugin returned with code '500' and the following response: 'junk'");
             assertThat(isSuccessInvoked[0]).isFalse();
-            verify(pluginManager).submitTo(eq(pluginId), eq(extensionName), any(GoPluginApiRequest.class));
+            verify(pluginManager).submitTo(eq(pluginId), eq(extensionName), any());
         }
     }
 
     @Test
     void shouldInvokeSuccessBlockOnSuccessfulResponse() {
         when(response.responseCode()).thenReturn(DefaultGoApiResponse.SUCCESS_RESPONSE_CODE);
-        when(pluginManager.submitTo(eq(pluginId), eq(extensionName), any(GoPluginApiRequest.class))).thenReturn(response);
+        when(pluginManager.submitTo(eq(pluginId), eq(extensionName), any())).thenReturn(response);
 
         helper.submitRequest(pluginId, requestName, new DefaultPluginInteractionCallback<>() {
             @Override
@@ -81,13 +81,13 @@ public class PluginRequestHelperTest {
             }
         });
         assertThat(isSuccessInvoked[0]).isTrue();
-        verify(pluginManager).submitTo(eq(pluginId), eq(extensionName), any(GoPluginApiRequest.class));
+        verify(pluginManager).submitTo(eq(pluginId), eq(extensionName), any());
     }
 
     @Test
     void shouldErrorOutOnValidationFailure() {
         when(response.responseCode()).thenReturn(DefaultGoApiResponse.VALIDATION_ERROR);
-        when(pluginManager.submitTo(eq(pluginId), eq(extensionName), any(GoPluginApiRequest.class))).thenReturn(response);
+        when(pluginManager.submitTo(eq(pluginId), eq(extensionName), any())).thenReturn(response);
 
         assertThatThrownBy(() -> helper.submitRequest(pluginId, requestName, new DefaultPluginInteractionCallback<>() {
             @Override
@@ -107,7 +107,7 @@ public class PluginRequestHelperTest {
         doAnswer(invocationOnMock -> {
             generatedRequest[0] = (GoPluginApiRequest) invocationOnMock.getArguments()[2];
             return response;
-        }).when(pluginManager).submitTo(eq(pluginId), eq(extensionName), any(GoPluginApiRequest.class));
+        }).when(pluginManager).submitTo(eq(pluginId), eq(extensionName), any());
 
 
         helper.submitRequest(pluginId, requestName, new DefaultPluginInteractionCallback<>() {
@@ -131,7 +131,7 @@ public class PluginRequestHelperTest {
         doAnswer(invocationOnMock -> {
             generatedRequest[0] = (GoPluginApiRequest) invocationOnMock.getArguments()[2];
             return response;
-        }).when(pluginManager).submitTo(eq(pluginId), eq(extensionName), any(GoPluginApiRequest.class));
+        }).when(pluginManager).submitTo(eq(pluginId), eq(extensionName), any());
 
 
         helper.submitRequest(pluginId, requestName, new PluginInteractionCallback<>() {
@@ -142,10 +142,7 @@ public class PluginRequestHelperTest {
 
             @Override
             public Map<String, String> requestParams(String resolvedExtensionVersion) {
-                final HashMap params = new HashMap();
-                params.put("p1", "v1");
-                params.put("p2", "v2");
-                return params;
+                return Map.of("p1", "v1", "p2", "v2");
             }
 
             @Override
@@ -180,7 +177,7 @@ public class PluginRequestHelperTest {
         doAnswer(invocationOnMock -> {
             generatedRequest[0] = (GoPluginApiRequest) invocationOnMock.getArguments()[2];
             return response;
-        }).when(pluginManager).submitTo(eq(pluginId), eq(extensionName), any(GoPluginApiRequest.class));
+        }).when(pluginManager).submitTo(eq(pluginId), eq(extensionName), any());
 
 
         helper.submitRequest(pluginId, requestName, new PluginInteractionCallback<>() {
@@ -196,7 +193,7 @@ public class PluginRequestHelperTest {
 
             @Override
             public Map<String, String> requestHeaders(String resolvedExtensionVersion) {
-                final Map<String, String> headers = new HashMap();
+                final Map<String, String> headers = new HashMap<>();
                 headers.put("HEADER-1", "HEADER-VALUE-1");
                 headers.put("HEADER-2", "HEADER-VALUE-2");
                 return headers;
@@ -222,11 +219,11 @@ public class PluginRequestHelperTest {
 
     @Test
     void shouldInvokeOnFailureCallbackWhenResponseCodeOtherThan200() {
-        PluginInteractionCallback pluginInteractionCallback = mock(PluginInteractionCallback.class);
+        PluginInteractionCallback<?> pluginInteractionCallback = mock(PluginInteractionCallback.class);
 
         when(response.responseCode()).thenReturn(400);
         when(response.responseBody()).thenReturn("Error response");
-        when(pluginManager.submitTo(eq(pluginId), eq(extensionName), any(GoPluginApiRequest.class))).thenReturn(response);
+        when(pluginManager.submitTo(eq(pluginId), eq(extensionName), any())).thenReturn(response);
         when(pluginManager.resolveExtensionVersion(eq(pluginId), eq(extensionName), anyList())).thenReturn("1.0");
 
         assertThatCode(() -> helper.submitRequest(pluginId, requestName, pluginInteractionCallback))

@@ -16,48 +16,41 @@
 package com.thoughtworks.go.server.messaging;
 
 import com.thoughtworks.go.server.messaging.activemq.JMSMessageListenerAdapter;
+import jakarta.jms.JMSException;
+import org.jetbrains.annotations.TestOnly;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.jms.JMSException;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.IntStream;
 
-import static com.thoughtworks.go.util.ExceptionUtils.bomb;
-
-public class PluginAwareMessageQueue extends GoMessageQueue {
-    protected final Map<String, List<JMSMessageListenerAdapter>> listeners = new HashMap<>();
-    private final String pluginId;
+public class PluginAwareMessageQueue<T extends PluginAwareMessage> extends GoMessageQueue<T> {
     private static final Logger LOGGER = LoggerFactory.getLogger(PluginAwareMessageQueue.class.getName());
 
+    private final List<JMSMessageListenerAdapter<T>> jmsListeners = new CopyOnWriteArrayList<>();
 
-    public PluginAwareMessageQueue(MessagingService messaging, String pluginId, String queueName, Integer numberOfListeners, ListenerFactory listenerFactory) {
+    public PluginAwareMessageQueue(MessagingService<GoMessage> messaging, String queueName, int numberOfListeners, ListenerFactory<T> listenerFactory) {
         super(messaging, queueName);
-        this.pluginId = pluginId;
-        for (int i = 0; i < numberOfListeners; i++) {
-            JMSMessageListenerAdapter listenerAdapter = this.addListener(listenerFactory.create());
-            if (!listeners.containsKey(pluginId)) {
-                this.listeners.put(pluginId, new ArrayList<>());
-            }
-            this.listeners.get(pluginId).add(listenerAdapter);
-        }
+
+        IntStream.range(0, numberOfListeners).forEach(i -> jmsListeners.add(this.addListener(listenerFactory.create())));
     }
 
     @Override
     public void stop() {
         super.stop();
-        List<JMSMessageListenerAdapter> listenerAdapters = listeners.get(pluginId);
-        for (JMSMessageListenerAdapter listenerAdapter : listenerAdapters) {
+        for (JMSMessageListenerAdapter<T> jmsListener : jmsListeners) {
             try {
-                listenerAdapter.stop();
+                jmsListener.stop();
             } catch (JMSException e) {
-                LOGGER.error("Unable to stop listener for {} {}, ERROR: {}", queueName, listenerAdapter.thread.getName(), e.getMessage(), e);
-                bomb(e);
-            } finally {
-                this.listeners.remove(pluginId);
+                LOGGER.warn("Unable to stop listener for {} {}, ERROR: {}", queueName, jmsListener.listenerThreadName(), e.getMessage(), e);
             }
         }
+        jmsListeners.clear();
+    }
+
+    @TestOnly
+    public int numberListeners() {
+        return jmsListeners.size();
     }
 }

@@ -36,11 +36,11 @@ import static org.assertj.core.api.Assertions.assertThat;
         "classpath:/spring-all-servlet.xml",
 })
 public class StageApprovalAuthorizationTest {
-    private static final GoConfigFileHelper CONFIG_HELPER = new GoConfigFileHelper();
+    private final GoConfigFileHelper configHelper = new GoConfigFileHelper();
     private static final String PIPELINE_NAME = "cruise";
 
-    private AuthConfig authConfigWithUserJez = new AuthConfig(new AdminUser(new CaseInsensitiveString("jez")));
-    private AuthConfig authConfigWithAdminRole = new AuthConfig(new AdminRole(new CaseInsensitiveString("adminRole")));
+    private final AuthConfig authConfigWithUserJez = new AuthConfig(new AdminUser(new CaseInsensitiveString("jez")));
+    private final AuthConfig authConfigWithAdminRole = new AuthConfig(new AdminRole(new CaseInsensitiveString("adminRole")));
 
     @Autowired private GoConfigDao goConfigDao;
     @Autowired private SecurityService securityService;
@@ -48,88 +48,88 @@ public class StageApprovalAuthorizationTest {
 
     @BeforeEach
     public void setUp() throws Exception {
-        CONFIG_HELPER.usingCruiseConfigDao(goConfigDao);
-        CONFIG_HELPER.onSetUp();
-        CONFIG_HELPER.addPipeline(PIPELINE_NAME, STAGE_NAME);
+        configHelper.usingCruiseConfigDao(goConfigDao);
+        configHelper.onSetUp();
+        configHelper.addPipeline(PIPELINE_NAME, STAGE_NAME);
     }
 
     @AfterEach
-    public void tearDown() throws Exception {
-        CONFIG_HELPER.onTearDown();
+    public void tearDown() {
+        configHelper.onTearDown();
     }
 
     @Test
-    public void shouldAuthorizeIfUserIsInApprovalList() throws Exception {
-        CONFIG_HELPER.addSecurityWithAdminConfig();
+    public void shouldAuthorizeIfUserIsInApprovalList() {
+        configHelper.addSecurityWithAdminConfig();
         StageConfig stage = StageConfigMother.custom("ft", authConfigWithUserJez);
-        PipelineConfig pipeline = CONFIG_HELPER.addStageToPipeline(PIPELINE_NAME, stage);
+        PipelineConfig pipeline = configHelper.addStageToPipeline(PIPELINE_NAME, stage);
 
         assertThat(securityService.hasOperatePermissionForStage(CaseInsensitiveString.str(pipeline.name()), CaseInsensitiveString.str(stage.name()), "jez")).isTrue();
     }
 
     @Test
-    public void shouldAuthorizeIfRoleIsInApprovalList() throws Exception {
-        CONFIG_HELPER.addSecurityWithAdminConfig();
-        CONFIG_HELPER.addRole(new RoleConfig(new CaseInsensitiveString("adminRole"), new RoleUser(new CaseInsensitiveString("tester"))));
+    public void shouldAuthorizeIfRoleIsInApprovalList() {
+        configHelper.addSecurityWithAdminConfig();
+        configHelper.addRole(new RoleConfig(new CaseInsensitiveString("adminRole"), new RoleUser(new CaseInsensitiveString("tester"))));
 
         StageConfig stage = StageConfigMother.custom("test", authConfigWithAdminRole);
-        PipelineConfig pipeline = CONFIG_HELPER.addStageToPipeline(PIPELINE_NAME, stage);
+        PipelineConfig pipeline = configHelper.addStageToPipeline(PIPELINE_NAME, stage);
 
         assertThat(securityService.hasOperatePermissionForStage(CaseInsensitiveString.str(pipeline.name()), CaseInsensitiveString.str(stage.name()), "tester")).isTrue();
 
     }
 
     @Test
-    public void shouldUsePipelineGroupAuthorizationIfNoStageAuthorizationDefined() throws Exception {
-        CONFIG_HELPER.addSecurityWithAdminConfig();
-        CONFIG_HELPER.setOperatePermissionForGroup(DEFAULT_GROUP, "user1");
+    public void shouldUsePipelineGroupAuthorizationIfNoStageAuthorizationDefined() {
+        configHelper.addSecurityWithAdminConfig();
+        configHelper.setOperatePermissionForGroup(DEFAULT_GROUP, "user1");
 
         assertThat(securityService.hasOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, "user1")).isTrue();
         assertThat(securityService.hasOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, "anyone")).isFalse();
     }
 
     @Test
-    public void stageAuthorizationShouldOverrideGroupAuthorization() throws Exception {
-        CONFIG_HELPER.addSecurityWithAdminConfig();
-        CONFIG_HELPER.setOperatePermissionForGroup(DEFAULT_GROUP, "user1", "jez");
-        CONFIG_HELPER.setOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, "jez");
+    public void stageAuthorizationShouldOverrideGroupAuthorization() {
+        configHelper.addSecurityWithAdminConfig();
+        configHelper.setOperatePermissionForGroup(DEFAULT_GROUP, "user1", "jez");
+        configHelper.setOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, "jez");
 
         assertThat(securityService.hasOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, "jez")).isTrue();
         assertThat(securityService.hasOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, "user1")).isFalse();
     }
 
     @Test
-    public void shouldUseStageAuthorizationForFirstStage() throws Exception {
-        CONFIG_HELPER.addSecurityWithAdminConfig();
-        CONFIG_HELPER.setOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, "jez");
+    public void shouldUseStageAuthorizationForFirstStage() {
+        configHelper.addSecurityWithAdminConfig();
+        configHelper.setOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, "jez");
 
         assertThat(securityService.hasOperatePermissionForFirstStage(PIPELINE_NAME, "jez")).isTrue();
         assertThat(securityService.hasOperatePermissionForFirstStage(PIPELINE_NAME, "anyone")).isFalse();
     }
 
     @Test
-    public void shouldNotAuthorizeIfUserIsNotDefinedInApprovalList() throws Exception {
-        CONFIG_HELPER.addSecurityWithAdminConfig();
+    public void shouldNotAuthorizeIfUserIsNotDefinedInApprovalList() {
+        configHelper.addSecurityWithAdminConfig();
         StageConfig stage = StageConfigMother.custom("ft", authConfigWithUserJez);
-        PipelineConfig pipeline = CONFIG_HELPER.addStageToPipeline(PIPELINE_NAME, stage);
+        PipelineConfig pipeline = configHelper.addStageToPipeline(PIPELINE_NAME, stage);
 
         assertThat(securityService.hasOperatePermissionForStage(CaseInsensitiveString.str(pipeline.name()), CaseInsensitiveString.str(stage.name()), "hacker")).isFalse();
     }
 
     @Test
-    public void shouldAuthorizeIfSecurityIsTurnedOff() throws Exception {
+    public void shouldAuthorizeIfSecurityIsTurnedOff() {
         StageConfig stage = StageConfigMother.custom("ft", authConfigWithUserJez);
-        PipelineConfig pipeline = CONFIG_HELPER.addStageToPipeline(PIPELINE_NAME, stage);
+        PipelineConfig pipeline = configHelper.addStageToPipeline(PIPELINE_NAME, stage);
 
         assertThat(securityService.hasOperatePermissionForStage(CaseInsensitiveString.str(pipeline.name()), CaseInsensitiveString.str(stage.name()), "hacker")).isTrue();
     }
 
     @Test
-    public void shouldAuthorizeUserCruiseIfUserIsAuthorisedToOperateAutoStage() throws Exception {
-        CONFIG_HELPER.addSecurityWithAdminConfig();
-        CONFIG_HELPER.setOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, "cruise");
+    public void shouldAuthorizeUserCruiseIfUserIsAuthorisedToOperateAutoStage() {
+        configHelper.addSecurityWithAdminConfig();
+        configHelper.setOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, "cruise");
         StageConfig stage = StageConfigMother.custom("ft", new Approval(new AuthConfig(new AdminUser(new CaseInsensitiveString("cruise")))));
-        PipelineConfig pipeline = CONFIG_HELPER.addStageToPipeline(PIPELINE_NAME, stage);
+        PipelineConfig pipeline = configHelper.addStageToPipeline(PIPELINE_NAME, stage);
         assertThat(securityService.hasOperatePermissionForStage(CaseInsensitiveString.str(pipeline.name()), CaseInsensitiveString.str(stage.name()), "cruise")).isTrue();
         assertThat(securityService.hasOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, "anyone")).isFalse();
     }

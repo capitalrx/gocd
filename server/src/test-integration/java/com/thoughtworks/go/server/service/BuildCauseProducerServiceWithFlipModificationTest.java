@@ -123,13 +123,13 @@ public class BuildCauseProducerServiceWithFlipModificationTest {
     }
 
     @Test
-    public void shouldHaveModificationChangedAsFalseWhenForceBuildWithoutModification() throws Exception {
+    public void shouldHaveModificationChangedAsFalseWhenForceBuildWithoutModification() {
         mingleConfig = configHelper.addPipeline(PIPELINE_NAME, STAGE_NAME, svnMaterialConfig, "unit",
                 "functional");
         consume(buildCause());
 
-        final HashMap<String, String> revisions = new HashMap<>();
-        final HashMap<String, String> environmentVariables = new HashMap<>();
+        final Map<String, String> revisions = new HashMap<>();
+        final Map<String, String> environmentVariables = new HashMap<>();
         buildCauseProducer.manualProduceBuildCauseAndSave(PIPELINE_NAME, new Username(new CaseInsensitiveString("pavan")), new ScheduleOptions(revisions, environmentVariables, new HashMap<>()), new ServerHealthStateOperationResult());
 
         verifyBuildCauseHasModificationsWith(pipelineScheduleQueue.toBeScheduled(), false);
@@ -141,8 +141,8 @@ public class BuildCauseProducerServiceWithFlipModificationTest {
         consume(buildCause());
 
         svnRepository.checkInOneFile("abc");
-        final HashMap<String, String> revisions = new HashMap<>();
-        final HashMap<String, String> environmentVariables = new HashMap<>();
+        final Map<String, String> revisions = new HashMap<>();
+        final Map<String, String> environmentVariables = new HashMap<>();
         buildCauseProducer.manualProduceBuildCauseAndSave(PIPELINE_NAME, new Username(new CaseInsensitiveString("pavan")), new ScheduleOptions(revisions, environmentVariables, new HashMap<>()), new ServerHealthStateOperationResult());
         verifyBuildCauseHasModificationsWith(pipelineScheduleQueue.toBeScheduled(), true);
     }
@@ -188,7 +188,7 @@ public class BuildCauseProducerServiceWithFlipModificationTest {
                 Pipeline latestPipeline = pipelineScheduleQueue.createPipeline(buildCause, mingleConfig, new DefaultSchedulingContext(buildCause.getApprover(), new Agents()), "md5",
                         new TimeProvider());
                 pipelineDao.saveWithStages(latestPipeline);
-                dbHelper.passStage(latestPipeline.getStages().first());
+                dbHelper.passStage(latestPipeline.getStages().getFirst());
             }
         });
     }
@@ -234,7 +234,7 @@ public class BuildCauseProducerServiceWithFlipModificationTest {
         }
     }
 
-    private void preparePipelineWithMaterial() throws Exception {
+    private void preparePipelineWithMaterial() {
         SvnMaterial svnMaterial = new SvnMaterial(repository);
 
         MaterialConfigs materialConfigs = new MaterialConfigs();

@@ -91,7 +91,7 @@ public abstract class PipelineConfigsTestBase {
     public void validate_shouldMakeSureTheNameIsAppropriate() {
         PipelineConfigs group = createEmpty();
         group.validate(null);
-        assertThat(group.errors().on(BasicPipelineConfigs.GROUP)).isEqualTo("Invalid group name 'null'. This must be alphanumeric and can contain underscores, hyphens and periods (however, it cannot start with a period). The maximum allowed length is 255 characters.");
+        assertThat(group.errors().firstErrorOn(BasicPipelineConfigs.GROUP)).isEqualTo("Invalid group name 'null'. This must be alphanumeric and can contain underscores, hyphens and periods (however, it cannot start with a period). The maximum allowed length is 255 characters.");
     }
 
     @Test
@@ -108,7 +108,7 @@ public abstract class PipelineConfigsTestBase {
 
         group.validate(null);
 
-        assertThat(group.errors().on(BasicPipelineConfigs.NO_REMOTE_AUTHORIZATION)).isEqualTo("Authorization can be defined only in configuration file");
+        assertThat(group.errors().firstErrorOn(BasicPipelineConfigs.NO_REMOTE_AUTHORIZATION)).isEqualTo("Authorization can be defined only in configuration file");
     }
 
     @Test
@@ -146,8 +146,8 @@ public abstract class PipelineConfigsTestBase {
         group.addWithoutValidation(duplicate);
 
         group.validate(null);
-        assertThat(duplicate.errors().on(PipelineConfig.NAME)).isEqualTo("You have defined multiple pipelines called 'first'. Pipeline names are case-insensitive and must be unique.");
-        assertThat(first.errors().on(PipelineConfig.NAME)).isEqualTo("You have defined multiple pipelines called 'first'. Pipeline names are case-insensitive and must be unique.");
+        assertThat(duplicate.errors().firstErrorOn(PipelineConfig.NAME)).isEqualTo("You have defined multiple pipelines called 'first'. Pipeline names are case-insensitive and must be unique.");
+        assertThat(first.errors().firstErrorOn(PipelineConfig.NAME)).isEqualTo("You have defined multiple pipelines called 'first'. Pipeline names are case-insensitive and must be unique.");
 
     }
 
@@ -189,10 +189,10 @@ public abstract class PipelineConfigsTestBase {
     @Test
     public void shouldReturnIndexOfPipeline() {
         PipelineConfigs group = createWithPipeline(PipelineConfigMother.pipelineConfig("pipeline1"));
-        PipelineConfig pipelineConfig = (PipelineConfig) group.get(0).clone();
+        PipelineConfig pipelineConfig = (PipelineConfig) group.getFirst().clone();
         pipelineConfig.setLabelTemplate("blah");
         group.update(group.getGroup(), pipelineConfig, "pipeline1");
-        assertThat(group.get(0).getLabelTemplate()).isEqualTo("blah");
+        assertThat(group.getFirst().getLabelTemplate()).isEqualTo("blah");
     }
 
     @Test
@@ -206,19 +206,6 @@ public abstract class PipelineConfigsTestBase {
     }
 
     @Test
-    public void shouldRemovePipelineAtIndex() {
-        PipelineConfigs group = createWithPipeline(PipelineConfigMother.pipelineConfig("pipeline0"));
-
-        PipelineConfig p1 = PipelineConfigMother.pipelineConfig("pipeline1");
-        group.add(1, p1);
-
-        group.remove(0);
-
-        assertThat(group.get(0)).isEqualTo(p1);
-        assertThat(group.size()).isEqualTo(1);
-    }
-
-    @Test
     public void shouldRemovePipeline() {
         PipelineConfig p0 = PipelineConfigMother.pipelineConfig("pipeline0");
         PipelineConfigs group = createWithPipeline(p0);
@@ -228,17 +215,9 @@ public abstract class PipelineConfigsTestBase {
 
         group.remove(p0);
 
-        assertThat(group.get(0)).isEqualTo(p1);
+        assertThat(group.getFirst()).isEqualTo(p1);
         assertThat(group.size()).isEqualTo(1);
     }
-
-    @Test
-    public void shouldReturnIndexOfPipeline_When2Pipelines() {
-        PipelineConfigs group = createWithPipelines(PipelineConfigMother.pipelineConfig("pipeline1"), PipelineConfigMother.pipelineConfig("pipeline2"));
-        PipelineConfig pipelineConfig = group.findBy(new CaseInsensitiveString("pipeline2"));
-        assertThat(group.indexOf(pipelineConfig)).isEqualTo(1);
-    }
-
 
     @Test
     public void shouldUpdateAuthorization() {
@@ -340,7 +319,7 @@ public abstract class PipelineConfigsTestBase {
         group2.setGroup("joe");
         group1.validateNameUniqueness(nameToConfig);
         group2.validateNameUniqueness(nameToConfig);
-        assertThat(group1.errors().on(PipelineConfigs.GROUP)).isEqualTo("Group with name 'joe' already exists");
+        assertThat(group1.errors().firstErrorOn(PipelineConfigs.GROUP)).isEqualTo("Group with name 'joe' already exists");
     }
 
     @Test
@@ -352,7 +331,7 @@ public abstract class PipelineConfigsTestBase {
         assertThat(group.getPipelines()).contains(pipeline2);
     }
 
-    private List privileges(final Authorization.PrivilegeState admin, final Authorization.PrivilegeState operate, final Authorization.PrivilegeState view) {
+    private List<Map<String, String>> privileges(final Authorization.PrivilegeState admin, final Authorization.PrivilegeState operate, final Authorization.PrivilegeState view) {
         return List.of(Map.of(Authorization.PrivilegeType.ADMIN.toString(), admin.toString(),
             Authorization.PrivilegeType.OPERATE.toString(), operate.toString(),
             Authorization.PrivilegeType.VIEW.toString(), view.toString()));

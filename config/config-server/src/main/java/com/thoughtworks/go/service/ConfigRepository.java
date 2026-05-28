@@ -19,12 +19,10 @@ import com.thoughtworks.go.GoConfigRevisions;
 import com.thoughtworks.go.config.exceptions.ConfigFileHasChangedException;
 import com.thoughtworks.go.config.exceptions.ConfigMergeException;
 import com.thoughtworks.go.domain.GoConfigRevision;
-import com.thoughtworks.go.util.StringUtil;
 import com.thoughtworks.go.util.SystemEnvironment;
 import com.thoughtworks.go.util.ThrowingFn;
 import com.thoughtworks.go.util.VoidThrowingFn;
 import org.apache.commons.io.FileUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.eclipse.jgit.api.*;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.api.errors.NoHeadException;
@@ -36,6 +34,7 @@ import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevTree;
 import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
 import org.eclipse.jgit.treewalk.CanonicalTreeParser;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.TestOnly;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,12 +45,14 @@ import org.springframework.util.Assert;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Date;
 import java.util.List;
 import java.util.Properties;
 import java.util.stream.StreamSupport;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.apache.commons.lang3.StringUtils.isBlank;
 
 /**
  * Understands versioning cruise-config
@@ -87,6 +88,7 @@ public class ConfigRepository {
     private void updateWithDefaults(StoredConfig config) {
         config.setInt(ConfigConstants.CONFIG_GC_SECTION, null, ConfigConstants.CONFIG_KEY_AUTO, 0);
         config.setBoolean(ConfigConstants.CONFIG_COMMIT_SECTION, null, ConfigConstants.CONFIG_KEY_GPGSIGN, false);
+        config.setString(ConfigConstants.CONFIG_GPG_SECTION, null, ConfigConstants.CONFIG_KEY_FORMAT, GpgConfig.GpgFormat.OPENPGP.toConfigValue());
     }
 
     public Repository getGitRepo() {
@@ -116,17 +118,17 @@ public class ConfigRepository {
         return result;
     }
 
-    public void checkin(final GoConfigRevision rev) throws Exception {
+    public void checkin(final GoConfigRevision rev) throws IOException, GitAPIException {
         try {
             if (rev.equals(getCurrentRevision())) {
                 return;
             }
             final File file = new File(workingDir, CRUISE_CONFIG_XML);
-            FileUtils.writeStringToFile(file, rev.getContent(), UTF_8);
+            Files.writeString(file.toPath(), rev.getContent(), UTF_8);
             final AddCommand addCommand = git.add();
-            doLocked(new VoidThrowingFn<Exception>() {
+            doLocked(new VoidThrowingFn<GitAPIException>() {
                 @Override
-                public void run() throws Exception {
+                public void run() throws GitAPIException{
                     addCommand.addFilepattern(CRUISE_CONFIG_XML).call();
                     git.commit().setAuthor(rev.getUsername(), COMMIT_EMAIL).setMessage(rev.getComment()).call();
                 }
@@ -261,11 +263,12 @@ public class ConfigRepository {
         return doLocked(() -> {
             RevCommit laterCommit = null;
             RevCommit earlierCommit = null;
-            if (!StringUtils.isBlank(laterMD5)) {
+            if (!isBlank(laterMD5)) {
                 laterCommit = getRevCommitForMd5(laterMD5);
             }
-            if (!StringUtils.isBlank(earlierMD5))
+            if (!isBlank(earlierMD5)) {
                 earlierCommit = getRevCommitForMd5(earlierMD5);
+            }
             return findDiffBetweenTwoRevisions(laterCommit, earlierCommit);
         });
     }
@@ -274,10 +277,10 @@ public class ConfigRepository {
         return doLocked(() -> {
             RevCommit laterCommit = null;
             RevCommit earlierCommit = null;
-            if (!StringUtils.isBlank(fromRevision)) {
+            if (!isBlank(fromRevision)) {
                 laterCommit = getRevCommitForCommitSHA(fromRevision);
             }
-            if (!StringUtils.isBlank(toRevision)) {
+            if (!isBlank(toRevision)) {
                 earlierCommit = getRevCommitForCommitSHA(toRevision);
             }
             return findDiffBetweenTwoRevisions(laterCommit, earlierCommit);
@@ -288,19 +291,29 @@ public class ConfigRepository {
         if (laterCommit == null || earlierCommit == null) {
             return null;
         }
-        String output = null;
+        String output;
         try (ByteArrayOutputStream out = new ByteArrayOutputStream(); DiffFormatter diffFormatter = new DiffFormatter(out)) {
             diffFormatter.setRepository(gitRepo);
             diffFormatter.format(earlierCommit.getId(), laterCommit.getId());
             output = out.toString();
-            output = StringUtil.stripTillLastOccurrenceOf(output, "+++ b/cruise-config.xml");
+            output = stripTillLastOccurrenceOf(output, "+++ b/cruise-config.xml");
         } catch (IOException e) {
             throw new RuntimeException("Error occurred during diff computation. Message: " + e.getMessage());
         }
         return output;
     }
 
-    public String getConfigMergedWithLatestRevision(GoConfigRevision configRevision, String oldMD5) throws Exception {
+    static String stripTillLastOccurrenceOf(String input, @NotNull String pattern) {
+        if (input != null && !input.isBlank() && !pattern.isBlank()) {
+            int index = input.lastIndexOf(pattern);
+            if (index > 0) {
+                input = input.substring(index + pattern.length());
+            }
+        }
+        return input;
+    }
+
+    public String getConfigMergedWithLatestRevision(GoConfigRevision configRevision, String oldMD5) throws IOException {
         try {
             LOGGER.debug("[Config Save] Starting git merge of config");
             createBranch(BRANCH_AT_REVISION, getRevCommitForMd5(oldMD5));
@@ -334,7 +347,7 @@ public class ConfigRepository {
         }
     }
 
-    RevCommit checkinToBranch(String branchName, GoConfigRevision rev) throws Exception {
+    RevCommit checkinToBranch(String branchName, GoConfigRevision rev) throws GitAPIException, IOException {
         try {
             checkout(branchName);
             checkin(rev);
@@ -345,8 +358,8 @@ public class ConfigRepository {
         }
     }
 
-    String getMergedConfig(String branchName, RevCommit newCommit) throws GitAPIException, IOException {
-        MergeResult result = null;
+    String getMergedConfig(@SuppressWarnings("SameParameterValue") String branchName, RevCommit newCommit) throws GitAPIException, IOException {
+        MergeResult result;
         try {
             checkout(branchName);
             result = git.merge().include(newCommit).call();
@@ -360,7 +373,7 @@ public class ConfigRepository {
             throw new ConfigFileHasChangedException();
         }
         LOGGER.info("[CONFIG_MERGE] Successfully merged commit {} by user {} to branch {}. Merge commit revision is {}", newCommit.getId().getName(), newCommit.getAuthorIdent().getName(), branchName, getCurrentRevCommit().getId().getName());
-        return FileUtils.readFileToString(new File(workingDir, CRUISE_CONFIG_XML), UTF_8);
+        return Files.readString(workingDir.toPath().resolve(CRUISE_CONFIG_XML), UTF_8);
     }
 
     private void checkout(String branchName) throws GitAPIException {
@@ -382,7 +395,11 @@ public class ConfigRepository {
             deleteBranch(BRANCH_AT_HEAD);
         } catch (Exception e) {
             String currentBranch = git.getRepository().getBranch();
-            LOGGER.error("Error while trying to clean up config repository, CurrentBranch: {} \n : \n Message: {} \n StackTrace: {}", currentBranch, e.getMessage(), e.getStackTrace(), e);
+            LOGGER.error("""
+                Error while trying to clean up config repository, CurrentBranch: {}\s
+                 :\s
+                 Message: {}\s
+                 StackTrace: {}""", currentBranch, e.getMessage(), e.getStackTrace(), e);
             throw new RuntimeException(e);
         }
     }
@@ -391,13 +408,13 @@ public class ConfigRepository {
         return git.branchList().call().stream().anyMatch(ref -> ref.getName().equals(REFS_MASTER));
     }
 
-    public void garbageCollect() throws Exception {
+    public void garbageCollect() throws GitAPIException {
         if (!systemEnvironment.get(SystemEnvironment.GO_CONFIG_REPO_PERIODIC_GC)) {
             return;
         }
-        doLocked(new VoidThrowingFn<Exception>() {
+        doLocked(new VoidThrowingFn<GitAPIException>() {
             @Override
-            public void run() throws Exception {
+            public void run() throws GitAPIException {
                 try {
                     LOGGER.info("Before GC: {}", git.gc().getStatistics());
                     LOGGER.debug("Before GC: Size - {}", getConfigRepoDisplaySize());
@@ -419,7 +436,7 @@ public class ConfigRepository {
         return FileUtils.byteCountToDisplaySize(FileUtils.sizeOfDirectory(workingDir));
     }
 
-    public long getLooseObjectCount() throws Exception {
+    public long getLooseObjectCount() throws GitAPIException {
         return doLocked(() -> (Long) getStatistics().get("numberOfLooseObjects"));
     }
 

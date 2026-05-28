@@ -51,7 +51,7 @@ class HgMaterialRepresenterTest implements MaterialRepresenterTrait {
     def hgConfig = hg(new HgUrlArgument(''), null, null, null, true, null, false, '/dest/', new CaseInsensitiveString('!nV@l!d'))
     def materialConfigs = new MaterialConfigs(hgConfig)
     materialConfigs.validateTree(PipelineConfigSaveValidationContext.forChain(true, "group", new BasicCruiseConfig(), new PipelineConfig()))
-    return materialConfigs.get(0)
+    return materialConfigs.getFirst()
   }
 
 
@@ -120,7 +120,7 @@ class HgMaterialRepresenterTest implements MaterialRepresenterTrait {
 
       def deserializedObject = MaterialsRepresenter.fromJSON(jsonReader, getOptions())
 
-      assertThat(deserializedObject.errors().on("encryptedPassword"))
+      assertThat(deserializedObject.errors().firstErrorOn("encryptedPassword"))
         .isEqualTo("Encrypted value for password is invalid. This usually happens when the cipher text is invalid.")
     }
   }

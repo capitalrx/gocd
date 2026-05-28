@@ -16,8 +16,6 @@
 package com.thoughtworks.go.server.service;
 
 import com.thoughtworks.go.config.*;
-import com.thoughtworks.go.domain.SecureSiteUrl;
-import com.thoughtworks.go.domain.SiteUrl;
 import com.thoughtworks.go.helper.ConfigFileFixture;
 import com.thoughtworks.go.server.dao.DatabaseAccessHelper;
 import com.thoughtworks.go.server.domain.Username;
@@ -85,12 +83,12 @@ public class SecurityServiceIntegrationTest {
 
     @Test
     public void userShouldNotHaveViewPermissionToGroupWithNoAuth_WhenDefaultPermissionIsToDeny() {
-        withDefaultGroupPermission(false, (o) -> assertThat(securityService.hasViewPermissionForGroup(VIEWER, GROUP_NAME)).isEqualTo(false));
+        withDefaultGroupPermission(false, o -> assertThat(securityService.hasViewPermissionForGroup(VIEWER, GROUP_NAME)).isEqualTo(false));
     }
 
     @Test
     public void userShouldHaveViewPermissionToGroupWithNoAuth_WhenDefaultPermissionIsToAllow() {
-        withDefaultGroupPermission(true, (o) -> assertThat(securityService.hasViewPermissionForGroup(VIEWER, GROUP_NAME)).isEqualTo(true));
+        withDefaultGroupPermission(true, o -> assertThat(securityService.hasViewPermissionForGroup(VIEWER, GROUP_NAME)).isEqualTo(true));
     }
 
     @Test
@@ -132,17 +130,17 @@ public class SecurityServiceIntegrationTest {
 
     @Test
     public void userShouldNotHaveOperatePermissionToGroupWithNoAuth_WhenDefaultPermissionIsToDeny() {
-        withDefaultGroupPermission(false, (o) -> assertThat(securityService.hasOperatePermissionForGroup(new CaseInsensitiveString(OPERATOR), GROUP_NAME)).isEqualTo(false));
+        withDefaultGroupPermission(false, o -> assertThat(securityService.hasOperatePermissionForGroup(new CaseInsensitiveString(OPERATOR), GROUP_NAME)).isEqualTo(false));
     }
 
     @Test
     public void userShouldHaveOperatePermissionToGroupWithNoAuth_WhenDefaultPermissionIsToAllow() {
-        withDefaultGroupPermission(true, (o) -> assertThat(securityService.hasOperatePermissionForGroup(new CaseInsensitiveString(OPERATOR), GROUP_NAME)).isEqualTo(true));
+        withDefaultGroupPermission(true, o -> assertThat(securityService.hasOperatePermissionForGroup(new CaseInsensitiveString(OPERATOR), GROUP_NAME)).isEqualTo(true));
     }
 
     @Test
     public void userShouldNotHaveOperatePermissionToStageInGroupWithNoAuth_WhenDefaultPermissionIsToDeny_WhenStageOperatePermissionsAreNotDefined() {
-        withDefaultGroupPermission(false, (o) -> {
+        withDefaultGroupPermission(false, o -> {
             assertThat(securityService.hasOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, VIEWER)).isFalse();
             assertThat(securityService.hasOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, OPERATOR)).isFalse();
         });
@@ -150,7 +148,7 @@ public class SecurityServiceIntegrationTest {
 
     @Test
     public void userShouldHaveOperatePermissionToStageInGroupWithNoAuth_WhenDefaultPermissionIsToAllow_WhenStageOperatePermissionsAreNotDefined() {
-        withDefaultGroupPermission(true, (o) -> {
+        withDefaultGroupPermission(true, o -> {
             assertThat(securityService.hasOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, VIEWER)).isTrue();
             assertThat(securityService.hasOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, OPERATOR)).isTrue();
         });
@@ -158,14 +156,14 @@ public class SecurityServiceIntegrationTest {
 
     @Test
     public void operatePermissionOfStageIsNotInfluencedByDefaultPermissions_ForGroupsWithNoAuthDefined_ButWithStageOperatePermissionsDefined() {
-        withDefaultGroupPermission(true, (o) -> {
+        withDefaultGroupPermission(true, o -> {
             configHelper.setOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, OPERATOR);
 
             assertThat(securityService.hasOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, VIEWER)).isFalse();
             assertThat(securityService.hasOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, OPERATOR)).isTrue();
         });
 
-        withDefaultGroupPermission(false, (o) -> {
+        withDefaultGroupPermission(false, o -> {
             configHelper.setOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, OPERATOR);
 
             assertThat(securityService.hasOperatePermissionForStage(PIPELINE_NAME, STAGE_NAME, VIEWER)).isFalse();
@@ -312,7 +310,6 @@ public class SecurityServiceIntegrationTest {
 
     @Test
     public void shouldReturnAllPipelinesThatUserHasViewPermissionsFor() throws Exception {
-        configHelper.onTearDown();
         configHelper.saveFullConfig(CONFIG_WITH_2_GROUPS, true);
         assertThat(securityService.viewablePipelinesFor(new Username(new CaseInsensitiveString("blah"))).size()).isEqualTo(0);
         assertThat(securityService.viewablePipelinesFor(new Username(new CaseInsensitiveString("admin")))).isEqualTo(List.of(new CaseInsensitiveString("pipeline1"), new CaseInsensitiveString("pipeline2")));
@@ -321,7 +318,6 @@ public class SecurityServiceIntegrationTest {
 
     @Test
     public void shouldReturnAllPipelinesWithNoSecurity() throws Exception {
-        configHelper.onTearDown();
         configHelper.saveFullConfig(ConfigFileFixture.multipleMaterial("<hg url='http://localhost'/>"), true);
         assertThat(securityService.viewablePipelinesFor(new Username(new CaseInsensitiveString("admin")))).isEqualTo(List.of(new CaseInsensitiveString("ecl"), new CaseInsensitiveString("ec2"), new CaseInsensitiveString("framework")));
         assertThat(securityService.viewablePipelinesFor(Username.ANONYMOUS)).isEqualTo(List.of(new CaseInsensitiveString("ecl"), new CaseInsensitiveString("ec2"), new CaseInsensitiveString("framework")));
@@ -335,18 +331,6 @@ public class SecurityServiceIntegrationTest {
     @Test
     public void shouldNotHaveOperatePermissionsOnPipelinesThatDoNotExist() {
         assertThat(securityService.hasOperatePermissionForStage("doesnt-exists", "doesnt-exist", "raghu")).isFalse();
-    }
-
-    @Test
-    public void shouldReturnSiteUrlAsCasServiceBaseUrlIfOnlySiteUrlIsDefined() {
-        configHelper.setBaseUrls(new SiteUrl("http://example.com"), new SecureSiteUrl());
-        assertThat(securityService.casServiceBaseUrl()).isEqualTo("http://example.com");
-    }
-
-    @Test
-    public void shouldReturnSecureSiteUrlAsCasServiceBaseUrlIfBothSiteUrlAndSecureSiteUrlAreDefined() {
-        configHelper.setBaseUrls(new SiteUrl("http://example.com"), new SecureSiteUrl("https://example.com"));
-        assertThat(securityService.casServiceBaseUrl()).isEqualTo("https://example.com");
     }
 
     @Test
@@ -454,5 +438,6 @@ public class SecurityServiceIntegrationTest {
               </stage>
             </pipeline>
             </pipelines>
-            </cruise>""";
+            </cruise>
+            """;
 }

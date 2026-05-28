@@ -33,7 +33,7 @@ import com.thoughtworks.go.server.presentation.models.JobStatusJsonPresentationM
 import com.thoughtworks.go.server.service.*;
 import com.thoughtworks.go.server.service.support.toggle.Toggles;
 import com.thoughtworks.go.server.util.ErrorHandler;
-import org.apache.commons.lang3.StringUtils;
+import com.thoughtworks.go.util.GoConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,7 +50,7 @@ import java.util.*;
 import static com.thoughtworks.go.server.controller.actions.JsonAction.jsonFound;
 import static com.thoughtworks.go.util.ExceptionUtils.bomb;
 import static com.thoughtworks.go.util.GoConstants.ERROR_FOR_PAGE;
-import static com.thoughtworks.go.util.json.JsonHelper.addDeveloperErrorMessage;
+import static org.apache.commons.lang3.StringUtils.isNumeric;
 
 /*
  * Handles requests for Build Details: See urlrewrite.xml.
@@ -99,7 +99,7 @@ public class JobController {
                                   @RequestParam("stageName") String stageName,
                                   @RequestParam("stageCounter") String stageCounter,
                                   @RequestParam("jobName") String jobName) {
-        Optional<Integer> pipelineCounterValue = pipelineService.resolvePipelineCounter(pipelineName, pipelineCounter);
+        OptionalInt pipelineCounterValue = pipelineService.resolvePipelineCounter(pipelineName, pipelineCounter);
 
         if (pipelineCounterValue.isEmpty()) {
             throw bomb(String.format("Expected numeric pipelineCounter or latest keyword, but received '%s' for [%s/%s/%s/%s/%s]", pipelineCounter, pipelineName, pipelineCounter, stageName,
@@ -112,7 +112,7 @@ public class JobController {
 
         }
 
-        Pipeline pipeline = pipelineService.findPipelineByNameAndCounter(pipelineName, pipelineCounterValue.get());
+        Pipeline pipeline = pipelineService.findPipelineByNameAndCounter(pipelineName, pipelineCounterValue.getAsInt());
 
         if (pipeline == null) {
             throw bomb(String.format("Job %s/%s/%s/%s/%s not found", pipelineName, pipelineCounter, stageName,
@@ -128,9 +128,7 @@ public class JobController {
     @ErrorHandler
     public ModelAndView handle(HttpServletRequest request, HttpServletResponse response, Exception e) {
         LOGGER.error("Job detail page error: ", e);
-        Map<String, Object> model = new HashMap<>();
-        model.put(ERROR_FOR_PAGE, e.getMessage());
-        return new ModelAndView("exceptions_page", model);
+        return new ModelAndView("exceptions_page", Map.of(ERROR_FOR_PAGE, e.getMessage()));
     }
 
     @RequestMapping(value = "/**/jobStatus.json", method = RequestMethod.GET)
@@ -148,8 +146,8 @@ public class JobController {
                     stageService.getBuildDuration(pipelineName, stageName, mostRecentJobInstance));
             json = createBuildInfo(presenter);
         } catch (Exception e) {
-            LOGGER.warn(null, e);
-            json = errorJsonMap(e);
+            LOGGER.warn("Unexpected error rendering job status as JSON", e);
+            json = Map.of(GoConstants.ERROR_FOR_JSON, e.getMessage());
         }
         return jsonFound(json).respond(response);
     }
@@ -162,13 +160,13 @@ public class JobController {
         Tabs customizedTabs = goConfigService.getCustomizedTabs(pipelineWithOneBuild.getName(),
                 pipelineWithOneBuild.getFirstStage().getName(), current.getName());
         TrackingTool trackingTool = goConfigService.pipelineConfigNamed(
-                new CaseInsensitiveString(pipelineWithOneBuild.getName())).trackingTool();
+                new CaseInsensitiveString(pipelineWithOneBuild.getName())).trackingToolOrDefault();
         Stage stage = stageService.getStageByBuild(current);
         return new JobDetailPresentationModel(current, recent25, pipelineWithOneBuild, customizedTabs, trackingTool, artifactService, stage);
     }
 
     private boolean isValidCounter(String pipelineCounter) {
-        return StringUtils.isNumeric(pipelineCounter) || JobIdentifier.LATEST.equalsIgnoreCase(pipelineCounter);
+        return isNumeric(pipelineCounter) || JobIdentifier.LATEST.equalsIgnoreCase(pipelineCounter);
     }
 
     private ModelAndView getModelAndView(JobInstance jobDetail) {
@@ -215,12 +213,6 @@ public class JobController {
                 data.put("elasticAgentId", agent.getElasticAgentId());
             }
         }
-    }
-
-    private Map<String, Object> errorJsonMap(Exception e) {
-        Map<String, Object> jsonMap = new LinkedHashMap<>();
-        addDeveloperErrorMessage(jsonMap, e);
-        return jsonMap;
     }
 
     private List<Map<String, Object>> createBuildInfo(JobStatusJsonPresentationModel presenter) {

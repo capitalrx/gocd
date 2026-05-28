@@ -21,8 +21,8 @@ import com.thoughtworks.go.domain.config.Configuration;
 import com.thoughtworks.go.plugin.access.DefaultPluginInteractionCallback;
 import com.thoughtworks.go.plugin.access.ExtensionsRegistry;
 import com.thoughtworks.go.plugin.access.PluginRequestHelper;
-import com.thoughtworks.go.plugin.access.artifact.model.PublishArtifactResponse;
 import com.thoughtworks.go.plugin.access.artifact.models.FetchArtifactEnvironmentVariable;
+import com.thoughtworks.go.plugin.access.artifact.models.PublishArtifactResponse;
 import com.thoughtworks.go.plugin.access.common.AbstractExtension;
 import com.thoughtworks.go.plugin.access.common.settings.PluginSettingsJsonMessageHandler;
 import com.thoughtworks.go.plugin.access.common.settings.PluginSettingsJsonMessageHandler1_0;
@@ -44,7 +44,7 @@ import static com.thoughtworks.go.plugin.domain.common.PluginConstants.ARTIFACT_
 
 @Component
 public class ArtifactExtension extends AbstractExtension {
-    private final HashMap<String, ArtifactMessageConverter> messageHandlerMap = new HashMap<>();
+    private final Map<String, ArtifactMessageConverter> messageHandlerMap = new HashMap<>();
 
     @Autowired
     protected ArtifactExtension(PluginManager pluginManager, ExtensionsRegistry extensionsRegistry) {

@@ -30,7 +30,7 @@ public class SCMMetadataLoaderTest {
     private PluginManager pluginManager;
 
     @BeforeEach
-    public void setUp() throws Exception {
+    public void setUp() {
         pluginDescriptor = GoPluginDescriptor.builder().id("plugin-id").isBundledPlugin(true).build();
         pluginManager = mock(PluginManager.class);
         scmExtension = mock(SCMExtension.class);
@@ -55,9 +55,6 @@ public class SCMMetadataLoaderTest {
         assertThat(scmConfiguration.getKey()).isEqualTo("k1");
         assertThat(scmConfiguration.getOption(SCMProperty.REQUIRED)).isTrue();
         assertThat(scmConfiguration.getOption(SCMProperty.PART_OF_IDENTITY)).isFalse();
-        SCMView viewMetadata = SCMMetadataStore.getInstance().getViewMetadata(pluginDescriptor.id());
-        assertThat(viewMetadata.displayValue()).isEqualTo("display-value");
-        assertThat(viewMetadata.template()).isEqualTo("template");
     }
 
     @Test
@@ -84,14 +81,14 @@ public class SCMMetadataLoaderTest {
     }
 
     @Test
-    public void shouldRegisterAsPluginFrameworkStartListener() throws Exception {
+    public void shouldRegisterAsPluginFrameworkStartListener() {
         metadataLoader = new SCMMetadataLoader(scmExtension, pluginManager);
 
         verify(pluginManager).addPluginChangeListener(metadataLoader);
     }
 
     @Test
-    public void shouldFetchMetadataOnPluginLoadedCallback() throws Exception {
+    public void shouldFetchMetadataOnPluginLoadedCallback() {
         SCMMetadataLoader spy = spy(metadataLoader);
         doNothing().when(spy).fetchSCMMetaData(pluginDescriptor);
         when(scmExtension.canHandlePlugin(pluginDescriptor.id())).thenReturn(true);
@@ -102,7 +99,7 @@ public class SCMMetadataLoaderTest {
     }
 
     @Test
-    public void shouldNotTryToFetchMetadataOnPluginLoadedCallback() throws Exception {
+    public void shouldNotTryToFetchMetadataOnPluginLoadedCallback() {
         SCMMetadataLoader spy = spy(metadataLoader);
         when(scmExtension.canHandlePlugin(pluginDescriptor.id())).thenReturn(false);
 
@@ -112,18 +109,17 @@ public class SCMMetadataLoaderTest {
     }
 
     @Test
-    public void shouldRemoveMetadataOnPluginUnLoadedCallback() throws Exception {
+    public void shouldRemoveMetadataOnPluginUnLoadedCallback() {
         SCMMetadataStore.getInstance().addMetadataFor(pluginDescriptor.id(), new SCMConfigurations(), createSCMView(null, null));
         when(scmExtension.canHandlePlugin(pluginDescriptor.id())).thenReturn(true);
 
         metadataLoader.pluginUnLoaded(pluginDescriptor);
 
         assertThat(SCMMetadataStore.getInstance().getConfigurationMetadata(pluginDescriptor.id())).isNull();
-        assertThat(SCMMetadataStore.getInstance().getViewMetadata(pluginDescriptor.id())).isNull();
     }
 
     @Test
-    public void shouldNotTryRemoveMetadataOnPluginUnLoadedCallback() throws Exception {
+    public void shouldNotTryRemoveMetadataOnPluginUnLoadedCallback() {
         SCMConfigurations scmConfigurations = new SCMConfigurations();
         SCMView scmView = createSCMView(null, null);
         SCMMetadataStore.getInstance().addMetadataFor(pluginDescriptor.id(), scmConfigurations, scmView);
@@ -132,7 +128,6 @@ public class SCMMetadataLoaderTest {
         metadataLoader.pluginUnLoaded(pluginDescriptor);
 
         assertThat(SCMMetadataStore.getInstance().getConfigurationMetadata(pluginDescriptor.id())).isEqualTo(scmConfigurations);
-        assertThat(SCMMetadataStore.getInstance().getViewMetadata(pluginDescriptor.id())).isEqualTo(scmView);
     }
 
     private SCMView createSCMView(final String displayValue, final String template) {

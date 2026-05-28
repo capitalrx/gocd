@@ -24,13 +24,13 @@ public class StageIdentifierTest {
 
     @Test
     public void shouldContainCounterIfStageHasRerun() {
-        StageIdentifier identifier = new StageIdentifier("cruise", null, "label", "dev", "2");
+        StageIdentifier identifier = new StageIdentifier("cruise", 0, "label", "dev", "2");
         assertThat(identifier.ccTrayLastBuildLabel()).isEqualTo("label :: 2");
     }
 
     @Test
     public void shouldNotContainCounterForFirstRun() {
-        StageIdentifier identifier = new StageIdentifier("cruise", null, "label", "dev", "1");
+        StageIdentifier identifier = new StageIdentifier("cruise", 0, "label", "dev", "1");
         assertThat(identifier.ccTrayLastBuildLabel()).isEqualTo("label");
     }
 
@@ -45,7 +45,7 @@ public class StageIdentifierTest {
 
     @Test
     public void shouldThrowExceptionIfStageCounterIsNotNumber() {
-        StageIdentifier identifier = new StageIdentifier("cruise", null, "label", "dev", "");
+        StageIdentifier identifier = new StageIdentifier("cruise", 0, "label", "dev", "");
         try {
             identifier.ccTrayLastBuildLabel();
             Assertions.fail("should throw exception if stage counter is not number");
@@ -64,12 +64,12 @@ public class StageIdentifierTest {
         assertThat(stage1).isEqualTo(stage2);
         assertThat(stage1).isEqualTo(stage3);
         assertThat(stage2).isEqualTo(stage3);
-        assertThat(stage2).isNotEqualTo((stage4));
+        assertThat(stage2).isNotEqualTo(stage4);
     }
 
 
     @Test
-    public void shouldReturnURN() throws Exception {
+    public void shouldReturnURN() {
         StageIdentifier id = new StageIdentifier("cruise", 1, "dev", "1");
         assertThat(id.asURN()).isEqualTo("urn:x-go.studios.thoughtworks.com:stage-id:cruise:1:dev:1");
     }

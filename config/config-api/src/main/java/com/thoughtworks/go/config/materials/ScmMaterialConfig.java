@@ -25,6 +25,7 @@ import com.thoughtworks.go.util.command.UrlUserInfo;
 
 import javax.annotation.PostConstruct;
 import java.util.Map;
+import java.util.Objects;
 
 import static com.thoughtworks.go.util.ExceptionUtils.bomb;
 import static java.lang.String.format;
@@ -246,10 +247,8 @@ public abstract class ScmMaterialConfig extends AbstractMaterialConfig implement
 
         ScmMaterialConfig that = (ScmMaterialConfig) o;
 
-        if (folder != null ? !folder.equals(that.folder) : that.folder != null) {
-            return false;
-        }
-        return super.equals(that);
+        return Objects.equals(folder, that.folder) &&
+            super.equals(that);
     }
 
     @Override
@@ -277,12 +276,13 @@ public abstract class ScmMaterialConfig extends AbstractMaterialConfig implement
         }
     }
 
+    @SuppressWarnings("unchecked")
     @Override
     public void setConfigAttributes(Object attributes) {
         super.setConfigAttributes(attributes);
-        Map map = (Map) attributes;
+        Map<String, String> map = (Map<String, String>) attributes;
         if (map.containsKey(FOLDER)) {
-            String folder = (String) map.get(FOLDER);
+            String folder = map.get(FOLDER);
             if (isBlank(folder)) {
                 folder = null;
             }
@@ -291,7 +291,7 @@ public abstract class ScmMaterialConfig extends AbstractMaterialConfig implement
         this.setAutoUpdate("true".equals(map.get(AUTO_UPDATE)));
         this.setInvertFilter("true".equals(map.get(INVERT_FILTER)));
         if (map.containsKey(FILTER)) {
-            String pattern = (String) map.get(FILTER);
+            String pattern = map.get(FILTER);
             if (!isBlank(pattern)) {
                 this.setFilter(Filter.fromDisplayString(pattern));
             } else {
@@ -325,14 +325,9 @@ public abstract class ScmMaterialConfig extends AbstractMaterialConfig implement
         if (dest == null) {
             return;
         }
-        if (!(FilenameUtil.isNormalizedPathOutsideWorkingDir(dest))) {
+        if (!FilenameUtil.isNormalizedPathOutsideWorkingDir(dest)) {
             setDestinationFolderError(format("Dest folder '%s' is not valid. It must be a sub-directory of the working folder.", dest));
         }
-    }
-
-    @Override
-    public Boolean isUsedInFetchArtifact(PipelineConfig pipelineConfig) {
-        return false;
     }
 
     // TODO: Consider renaming this to dest since we use that word in the UI & Config

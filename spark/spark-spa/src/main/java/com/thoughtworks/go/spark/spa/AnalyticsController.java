@@ -15,16 +15,17 @@
  */
 package com.thoughtworks.go.spark.spa;
 
-import com.google.gson.Gson;
 import com.thoughtworks.go.config.PipelineConfigs;
 import com.thoughtworks.go.plugin.access.analytics.AnalyticsExtension;
 import com.thoughtworks.go.plugin.domain.analytics.AnalyticsData;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
 import com.thoughtworks.go.server.service.PipelineConfigService;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.SparkController;
 import com.thoughtworks.go.spark.spring.SPAAuthenticationHelper;
 import com.thoughtworks.go.util.SystemEnvironment;
+import com.thoughtworks.go.util.json.JsonHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import spark.ModelAndView;
@@ -43,7 +44,6 @@ import static spark.Spark.*;
 
 public class AnalyticsController implements SparkController {
     private static final Logger LOG = LoggerFactory.getLogger(AnalyticsController.class);
-    private static final Gson GSON = new Gson();
 
     private final SPAAuthenticationHelper authenticationHelper;
     private final TemplateEngine engine;
@@ -65,7 +65,7 @@ public class AnalyticsController implements SparkController {
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before("", authenticationHelper::checkAdminUserAnd403);
             get("", this::index, engine);
@@ -84,12 +84,12 @@ public class AnalyticsController implements SparkController {
         pipelineConfigService.viewableGroupsFor(SessionUtils.currentUsername())
             .forEach(
             (PipelineConfigs config) -> config.getPipelines().forEach(
-                (p) -> pipelines.add(p.name().toString())
+                    p -> pipelines.add(p.name().toString())
             ));
 
         Map<String, String> locals = Map.of(
             "viewTitle", "Analytics",
-            "pipelines", GSON.toJson(pipelines)
+            "pipelines", JsonHelper.toJson(pipelines)
         );
         return new ModelAndView(locals, "analytics/index.ftlh");
     }
@@ -103,7 +103,7 @@ public class AnalyticsController implements SparkController {
                     getQueryParams(request));
 
             response.type("application/json");
-            return GSON.toJson(analytics.toMap());
+            return JsonHelper.toJson(analytics.toMap());
         } catch (Exception e) {
             LOG.error("Encountered error while fetching analytics", e);
             throw halt(500, format("Error generating analytics from plugin - %s", request.params(":plugin_id")));

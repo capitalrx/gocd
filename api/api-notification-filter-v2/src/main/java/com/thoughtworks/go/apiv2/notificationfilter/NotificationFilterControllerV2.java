@@ -34,6 +34,7 @@ import com.thoughtworks.go.domain.exception.UncheckedValidationException;
 import com.thoughtworks.go.server.service.EntityHashingService;
 import com.thoughtworks.go.server.service.GoConfigService;
 import com.thoughtworks.go.server.service.UserService;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +42,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import spark.Request;
 import spark.Response;
+import spark.route.HttpMethod;
 
 import java.io.IOException;
 import java.util.List;
@@ -74,17 +76,17 @@ public class NotificationFilterControllerV2 extends ApiController implements Spa
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before("", mimeType, this::setContentType);
             before("", mimeType, this::verifyContentType);
             before("", mimeType, this.apiAuthenticationHelper::checkUserAnd403);
-            before("", mimeType, onlyOn(this::canConfigureNotificationFilters, "POST"));
+            before("", mimeType, onlyOn(this::canConfigureNotificationFilters, HttpMethod.post));
 
             before("/*", mimeType, this::verifyContentType);
             before("/*", mimeType, this::setContentType);
             before("/*", mimeType, this.apiAuthenticationHelper::checkUserAnd403);
-            before("/*", mimeType, onlyOn(this::canConfigureNotificationFilters, "PATCH"));
+            before("/*", mimeType, onlyOn(this::canConfigureNotificationFilters, HttpMethod.patch));
 
             get("", mimeType, this::index);
             get(Routes.NotificationFilterAPI.ID, mimeType, this::show);

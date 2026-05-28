@@ -34,11 +34,11 @@ import com.thoughtworks.go.server.domain.user.Filters;
 import com.thoughtworks.go.server.domain.user.PipelineSelections;
 import com.thoughtworks.go.server.service.PipelineConfigService;
 import com.thoughtworks.go.server.service.PipelineSelectionsService;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
 import com.thoughtworks.go.util.SystemEnvironment;
 import org.apache.commons.codec.digest.DigestUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import spark.Request;
@@ -47,10 +47,13 @@ import spark.Response;
 import java.net.HttpURLConnection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import static com.thoughtworks.go.util.SystemEnvironment.WEBAPP_CONTEXT_PATH;
 import static java.lang.String.format;
+import static org.apache.commons.lang3.StringUtils.joinWith;
 import static spark.Spark.*;
 
 @Component
@@ -83,7 +86,7 @@ public class PipelineSelectionController extends ApiController implements SparkS
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before("", mimeType, this::setContentType);
             before("/*", mimeType, this::setContentType);
@@ -144,7 +147,7 @@ public class PipelineSelectionController extends ApiController implements SparkS
         Long recordId = pipelineSelectionsService.save(fromCookie, userId, filters);
 
         if (!apiAuthenticationHelper.securityEnabled()) {
-            response.cookie("/go", COOKIE_NAME, String.valueOf(recordId), ONE_YEAR, systemEnvironment.isSessionCookieSecure(), true);
+            response.cookie(WEBAPP_CONTEXT_PATH, COOKIE_NAME, String.valueOf(recordId), ONE_YEAR, systemEnvironment.isSessionCookieSecure(), true);
         }
 
         response.status(HttpURLConnection.HTTP_OK);
@@ -152,7 +155,7 @@ public class PipelineSelectionController extends ApiController implements SparkS
     }
 
     private String calcPipelinesDataEtag(Username username, List<PipelineConfigs> pipelineConfigs) {
-        final HashMap<String, List<CaseInsensitiveString>> pipelinesDataSegment = new HashMap<>();
+        final Map<String, List<CaseInsensitiveString>> pipelinesDataSegment = new HashMap<>();
         for (PipelineConfigs group : pipelineConfigs) {
             final List<PipelineConfig> pipelines = group.getPipelines();
             if (!pipelines.isEmpty()) {
@@ -160,6 +163,6 @@ public class PipelineSelectionController extends ApiController implements SparkS
                 pipelinesDataSegment.put(group.getGroup(), pipelineNames);
             }
         }
-        return DigestUtils.md5Hex(StringUtils.joinWith("/", username.getUsername(), pipelinesDataSegment));
+        return DigestUtils.md5Hex(joinWith("/", username.getUsername(), pipelinesDataSegment));
     }
 }

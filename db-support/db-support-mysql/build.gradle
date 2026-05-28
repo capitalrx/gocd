@@ -19,22 +19,23 @@ dependencies {
     // Only needed for X DevAPI: https://dev.mysql.com/doc/connector-j/8.0/en/connector-j-installing-maven.html
     exclude group: 'com.google.protobuf'
   }
-  api project(path: ':db-support:db-support-base', configuration: 'runtimeElements')
+  implementation project(':db-support:db-support-base')
+  implementation project.deps.ztExec
+  implementation(project.deps.apacheAnt) {
+    exclude(module: 'ant-launcher')
+  }
 
   annotationProcessor project.deps.lombok
   compileOnly project.deps.lombok
 
-  testImplementation project(path: ':db-support:db-migration', configuration: 'runtimeElements')
-  testImplementation project(path: ':db-support:db-migration', configuration: 'testOutput')
+  testImplementation(testFixtures(project(":db-support:db-migration")))
 
   testImplementation project.deps.junit5Api
   testRuntimeOnly project.deps.junit5Engine
-  testImplementation project.deps.assertJ
+  testRuntimeOnly project.deps.junit5PlatformLauncher
 
-  testImplementation(project.deps.testcontainersJunit) {
-    exclude group: 'junit' // Test containers depends on legacy junit, see https://github.com/testcontainers/testcontainers-java/issues/970
-  }
-  testImplementation(project.deps.testcontainersMysql) {
-    exclude group: 'junit' // Test containers depends on legacy junit, see https://github.com/testcontainers/testcontainers-java/issues/970
-  }
+  testImplementation project.deps.testcontainersJunit
+  testImplementation project.deps.testcontainersMysql
 }
+
+test.dependsOn ':docker:configureDockerRegistryMirror'

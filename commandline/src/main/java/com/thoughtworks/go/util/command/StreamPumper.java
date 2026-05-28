@@ -24,7 +24,6 @@ import com.thoughtworks.go.util.Clock;
 import com.thoughtworks.go.util.SystemTimeClock;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.io.LineIterator;
-import org.apache.commons.lang3.StringUtils;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -34,13 +33,13 @@ import java.util.concurrent.TimeUnit;
 
 public class StreamPumper implements Runnable {
 
-    private Reader in;
-
-    private boolean completed;
+    private final Reader in;
     private final StreamConsumer streamConsumer;
     private final String prefix;
-    private long lastHeard;
     private final Clock clock;
+
+    private long lastHeard;
+    private boolean completed;
 
     private StreamPumper(InputStream in, StreamConsumer streamConsumer, String prefix, Charset encoding) {
         this(in, streamConsumer, prefix, encoding, new SystemTimeClock());
@@ -58,7 +57,7 @@ public class StreamPumper implements Runnable {
     public void run() {
         try (LineIterator lineIterator = IOUtils.lineIterator(in)) {
             while (lineIterator.hasNext()) {
-                consumeLine(lineIterator.nextLine());
+                consumeLine(lineIterator.next());
             }
         } catch (Exception ignore) {
         } finally {
@@ -69,7 +68,7 @@ public class StreamPumper implements Runnable {
     private void consumeLine(String line) {
         lastHeard = System.currentTimeMillis();
         if (streamConsumer != null) {
-            if (StringUtils.isBlank(prefix)) {
+            if (prefix == null || prefix.isBlank()) {
                 streamConsumer.consumeLine(line);
             } else {
                 streamConsumer.consumeLine(prefix + line);
@@ -77,12 +76,12 @@ public class StreamPumper implements Runnable {
         }
     }
 
-
     public void readToEnd() {
         while (!completed) {
             try {
                 clock.sleepForMillis(100);
             } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
             }
         }
     }

@@ -37,11 +37,12 @@ import static com.thoughtworks.go.domain.packagerepository.ConfigurationProperty
 import static com.thoughtworks.go.plugin.access.packagematerial.PackageConfiguration.PART_OF_IDENTITY;
 import static com.thoughtworks.go.plugin.access.packagematerial.PackageConfiguration.SECURE;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PackageRepositoryTest extends PackageMaterialTestBase {
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         RepositoryMetadataStoreHelper.clear();
     }
 
@@ -74,7 +75,7 @@ class PackageRepositoryTest extends PackageMaterialTestBase {
     }
 
     @Test
-    void shouldOnlyDisplayFieldsWhichAreNonSecureAndPartOfIdentityInGetConfigForDisplayWhenPluginExists() throws Exception {
+    void shouldOnlyDisplayFieldsWhichAreNonSecureAndPartOfIdentityInGetConfigForDisplayWhenPluginExists() {
         PackageConfigurations repositoryConfiguration = new PackageConfigurations();
         repositoryConfiguration.addConfiguration(new PackageConfiguration("key1").with(PART_OF_IDENTITY, true).with(SECURE, false));
         repositoryConfiguration.addConfiguration(new PackageConfiguration("key2").with(PART_OF_IDENTITY, false).with(SECURE, false));
@@ -90,7 +91,7 @@ class PackageRepositoryTest extends PackageMaterialTestBase {
     }
 
     @Test
-    void shouldConvertKeysToLowercaseInGetConfigForDisplay() throws Exception {
+    void shouldConvertKeysToLowercaseInGetConfigForDisplay() {
         RepositoryMetadataStore.getInstance().addMetadataFor("some-plugin", new PackageConfigurations());
         PackageMetadataStore.getInstance().addMetadataFor("some-plugin", new PackageConfigurations());
 
@@ -101,7 +102,7 @@ class PackageRepositoryTest extends PackageMaterialTestBase {
     }
 
     @Test
-    void shouldNotDisplayEmptyValuesInGetConfigForDisplay() throws Exception {
+    void shouldNotDisplayEmptyValuesInGetConfigForDisplay() {
         RepositoryMetadataStore.getInstance().addMetadataFor("some-plugin", new PackageConfigurations());
         PackageMetadataStore.getInstance().addMetadataFor("some-plugin", new PackageConfigurations());
 
@@ -214,7 +215,7 @@ class PackageRepositoryTest extends PackageMaterialTestBase {
         String oldEncryptedValue = "oldEncryptedValue";
         ConfigurationHolder password = new ConfigurationHolder("password", "pass", oldEncryptedValue, true, "1");
         ConfigurationHolder secureKeyNotChanged = new ConfigurationHolder("secureKeyNotChanged", "pass", oldEncryptedValue, true, "0");
-        Map attributes = createPackageRepositoryConfiguration(name, pluginId, repoId, url, username, password, secureKeyNotChanged);
+        Map<String, Object> attributes = createPackageRepositoryConfiguration(name, pluginId, repoId, url, username, password, secureKeyNotChanged);
 
         PackageRepository packageRepository = new PackageRepository();
         Packages packages = new Packages();
@@ -254,18 +255,18 @@ class PackageRepositoryTest extends PackageMaterialTestBase {
     @Test
     void shouldAddPackageDefinitionToRepo() {
         PackageRepository repository = PackageRepositoryMother.create("repo1");
-        String existingPackageId = repository.getPackages().get(0).getId();
+        String existingPackageId = repository.getPackages().getFirst().getId();
         PackageDefinition pkg = PackageDefinitionMother.create("pkg");
 
         repository.addPackage(pkg);
 
         assertThat(repository.getPackages().size()).isEqualTo(2);
-        assertThat(repository.getPackages().get(0).getId()).isEqualTo(existingPackageId);
-        assertThat(repository.getPackages().get(1).getId()).isEqualTo(pkg.getId());
+        assertThat(repository.getPackages().getFirst().getId()).isEqualTo(existingPackageId);
+        assertThat(repository.getPackages().getLast().getId()).isEqualTo(pkg.getId());
     }
 
     @Test
-    void shouldFindPackageById() throws Exception {
+    void shouldFindPackageById() {
         PackageRepository repository = PackageRepositoryMother.create("repo-id2", "repo2", "plugin-id", "1.0", null);
         PackageDefinition p1 = PackageDefinitionMother.create("id1", "pkg1", null, repository);
         PackageDefinition p2 = PackageDefinitionMother.create("id2", "pkg2", null, repository);
@@ -275,7 +276,7 @@ class PackageRepositoryTest extends PackageMaterialTestBase {
     }
 
     @Test
-    void shouldClearConfigurationsWhichAreEmptyAndNoErrors() throws Exception {
+    void shouldClearConfigurationsWhichAreEmptyAndNoErrors() {
         PackageRepository packageRepository = new PackageRepository();
         packageRepository.getConfiguration().add(new ConfigurationProperty(new ConfigurationKey("name-one"), new ConfigurationValue()));
         packageRepository.getConfiguration().add(new ConfigurationProperty(new ConfigurationKey("name-two"), new EncryptedConfigurationValue()));
@@ -288,21 +289,21 @@ class PackageRepositoryTest extends PackageMaterialTestBase {
         packageRepository.clearEmptyConfigurations();
 
         assertThat(packageRepository.getConfiguration().size()).isEqualTo(1);
-        assertThat(packageRepository.getConfiguration().get(0).getConfigurationKey().getName()).isEqualTo("name-four");
+        assertThat(packageRepository.getConfiguration().getFirst().getConfigurationKey().getName()).isEqualTo("name-four");
 
     }
 
     @Test
-    void shouldValidateName() throws Exception {
+    void shouldValidateName() {
         PackageRepository packageRepository = new PackageRepository();
         packageRepository.setName("some name");
         packageRepository.validate(new ConfigSaveValidationContext(null));
         assertThat(packageRepository.errors().isEmpty()).isFalse();
-        assertThat(packageRepository.errors().getAllOn(PackageRepository.NAME).get(0)).isEqualTo("Invalid PackageRepository name 'some name'. This must be alphanumeric and can contain underscores, hyphens and periods (however, it cannot start with a period). The maximum allowed length is 255 characters.");
+        assertThat(packageRepository.errors().getAllOn(PackageRepository.NAME).getFirst()).isEqualTo("Invalid PackageRepository name 'some name'. This must be alphanumeric and can contain underscores, hyphens and periods (however, it cannot start with a period). The maximum allowed length is 255 characters.");
     }
 
     @Test
-    void shouldRemoveGivenPackageFromTheRepository() throws Exception {
+    void shouldRemoveGivenPackageFromTheRepository() {
         PackageDefinition packageDefinitionOne = new PackageDefinition("pid1", "pname1", null);
         PackageDefinition packageDefinitionTwo = new PackageDefinition("pid2", "pname2", null);
         PackageRepository packageRepository = new PackageRepository();
@@ -315,23 +316,21 @@ class PackageRepositoryTest extends PackageMaterialTestBase {
     }
 
     @Test
-    void shouldThrowErrorWhenGivenPackageNotFoundDuringRemove() throws Exception {
+    void shouldThrowErrorWhenGivenPackageNotFoundDuringRemove() {
         PackageRepository packageRepository = new PackageRepository();
-        try {
-            packageRepository.removePackage("invalid");
-        } catch (RuntimeException e) {
-            assertThat(e.getMessage()).isEqualTo("Could not find package with id:[invalid]");
-        }
+        assertThatThrownBy(() -> packageRepository.removePackage("invalid"))
+            .isInstanceOf(RuntimeException.class)
+            .hasMessage("Could not find package with id: invalid");
     }
 
     @Test
-    void shouldFindPackageDefinitionBasedOnParams() throws Exception {
+    void shouldFindPackageDefinitionBasedOnParams() {
         PackageRepository packageRepository = PackageRepositoryMother.create("repo-id1", "packageRepository", "plugin-id", "1.0", null);
         PackageDefinition packageDefinitionOne = PackageDefinitionMother.create("pid1", packageRepository);
         PackageDefinition packageDefinitionTwo = PackageDefinitionMother.create("pid2", packageRepository);
         packageRepository.getPackages().addAll(List.of(packageDefinitionOne, packageDefinitionTwo));
 
-        Map attributes = new HashMap();
+        Map<String, Object> attributes = new HashMap<>();
         attributes.put("packageId", "pid1");
 
         PackageDefinition actualPackageDefinition = packageRepository.findOrCreatePackageDefinition(attributes);
@@ -339,10 +338,10 @@ class PackageRepositoryTest extends PackageMaterialTestBase {
     }
 
     @Test
-    void shouldCreatePackageBasedOnParams() throws Exception {
+    void shouldCreatePackageBasedOnParams() {
         PackageRepository packageRepository = PackageRepositoryMother.create("repo-id1", "packageRepository", "plugin-id", "1.0", null);
-        Map packageDefAttr = createPackageDefinitionConfiguration("package_name", "pluginId", new ConfigurationHolder("key1", "value1"), new ConfigurationHolder("key2", "value2"));
-        Map map = new HashMap();
+        Map<String, Object> packageDefAttr = createPackageDefinitionConfiguration("package_name", "pluginId", new ConfigurationHolder("key1", "value1"), new ConfigurationHolder("key2", "value2"));
+        Map<String, Object> map = new HashMap<>();
         map.put("package_definition", packageDefAttr);
         PackageDefinition actualPackageDefinition = packageRepository.findOrCreatePackageDefinition(map);
         assertThat(actualPackageDefinition).isEqualTo(PackageDefinitionMother.create(null, "package_name",
@@ -423,8 +422,8 @@ class PackageRepositoryTest extends PackageMaterialTestBase {
             PackageRepository pkgRepo = new PackageRepository("pkg-repo-id", "pkg-repo-name", new PluginConfiguration(), new Configuration(k1, k2));
 
             assertThat(pkgRepo.getSecretParams().size()).isEqualTo(2);
-            assertThat(pkgRepo.getSecretParams().get(0)).isEqualTo(new SecretParam("secret_config_id", "lookup_username"));
-            assertThat(pkgRepo.getSecretParams().get(1)).isEqualTo(new SecretParam("secret_config_id", "lookup_password"));
+            assertThat(pkgRepo.getSecretParams().getFirst()).isEqualTo(new SecretParam("secret_config_id", "lookup_username"));
+            assertThat(pkgRepo.getSecretParams().getLast()).isEqualTo(new SecretParam("secret_config_id", "lookup_password"));
         }
 
         @Test
@@ -445,12 +444,12 @@ class PackageRepositoryTest extends PackageMaterialTestBase {
         return packageRepository;
     }
 
-    private Map createPackageRepositoryConfiguration(String name, String pluginId, String repoId, ConfigurationHolder... configurations) {
-        Map attributes = new HashMap();
+    private Map<String, Object> createPackageRepositoryConfiguration(String name, String pluginId, String repoId, ConfigurationHolder... configurations) {
+        Map<String, Object> attributes = new HashMap<>();
         attributes.put(PackageRepository.NAME, name);
         attributes.put(PackageRepository.REPO_ID, repoId);
 
-        Map pluginConfiguration = new HashMap();
+        Map<String, Object> pluginConfiguration = new HashMap<>();
         pluginConfiguration.put(PluginConfiguration.ID, pluginId);
         attributes.put(PackageRepository.PLUGIN_CONFIGURATION, pluginConfiguration);
 

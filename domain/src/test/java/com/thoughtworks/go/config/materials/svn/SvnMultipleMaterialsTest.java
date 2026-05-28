@@ -21,8 +21,9 @@ import com.thoughtworks.go.domain.MaterialRevision;
 import com.thoughtworks.go.domain.MaterialRevisions;
 import com.thoughtworks.go.domain.materials.*;
 import com.thoughtworks.go.helper.SvnTestRepo;
-import com.thoughtworks.go.util.ArtifactLogUtil;
+import com.thoughtworks.go.util.ArtifactUtil;
 import com.thoughtworks.go.util.TempDirUtils;
+import com.thoughtworks.go.util.command.InMemoryConsumer;
 import com.thoughtworks.go.util.command.ProcessOutputStreamConsumer;
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,7 +35,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 
-import static com.thoughtworks.go.util.command.ProcessOutputStreamConsumer.inMemoryConsumer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class SvnMultipleMaterialsTest {
@@ -51,7 +51,7 @@ public class SvnMultipleMaterialsTest {
     }
 
     @Test
-    public void shouldNotThrowNPEIfTheWorkingDirectoryIsEmpty() throws Exception {
+    public void shouldNotThrowNPEIfTheWorkingDirectoryIsEmpty() {
         SvnMaterial svnMaterial1 = repo.createMaterial("multiple-materials/trunk/part1", "part1");
         SvnMaterial svnMaterial2 = repo.createMaterial("multiple-materials/trunk/part2", "part2");
         Materials materials = new Materials(svnMaterial1, svnMaterial2);
@@ -65,7 +65,7 @@ public class SvnMultipleMaterialsTest {
     }
 
     @Test
-    public void shouldClearOutAllDirectoriesIfMaterialsChange() throws Exception {
+    public void shouldClearOutAllDirectoriesIfMaterialsChange() {
 
         SvnMaterial part1 = repo.createMaterial("multiple-materials/trunk/part1", "part1");
         SvnMaterial part2 = repo.createMaterial("multiple-materials/trunk/part2", "part2");
@@ -89,7 +89,7 @@ public class SvnMultipleMaterialsTest {
     }
 
     @Test
-    public void shouldClearOutAllDirectoriesIfMaterialIsDeleted() throws Exception {
+    public void shouldClearOutAllDirectoriesIfMaterialIsDeleted() {
 
         SvnMaterial part1 = repo.createMaterial("multiple-materials/trunk/part1", "part1");
         SvnMaterial part2 = repo.createMaterial("multiple-materials/trunk/part2", "part2");
@@ -128,8 +128,8 @@ public class SvnMultipleMaterialsTest {
         testFile.createNewFile();
         assertThat(testFile.exists()).isTrue();
         //simulates what a build will do
-        new File(pipelineDir, ArtifactLogUtil.CRUISE_OUTPUT_FOLDER).mkdir();
-        assertThat(pipelineDir.listFiles().length).isEqualTo(3);
+        new File(pipelineDir, ArtifactUtil.CRUISE_OUTPUT_FOLDER).mkdir();
+        assertThat(pipelineDir.listFiles()).hasSize(3);
 
         updateMaterials(materials, revision);
 
@@ -174,8 +174,8 @@ public class SvnMultipleMaterialsTest {
         testFile.createNewFile();
         assertThat(testFile.exists()).isTrue();
         //simulates what a build will do
-        new File(pipelineDir, ArtifactLogUtil.CRUISE_OUTPUT_FOLDER).mkdir();
-        assertThat(pipelineDir.listFiles().length).isEqualTo(2);
+        new File(pipelineDir, ArtifactUtil.CRUISE_OUTPUT_FOLDER).mkdir();
+        assertThat(pipelineDir.listFiles()).hasSize(2);
 
         updateMaterials(materials, revision);
 
@@ -186,7 +186,7 @@ public class SvnMultipleMaterialsTest {
     }
 
     @Test
-    public void shouldDetectLatestModifications() throws Exception {
+    public void shouldDetectLatestModifications() {
 
         SvnMaterial svnMaterial1 = repo.createMaterial("multiple-materials/trunk/part1", "part1");
         SvnMaterial svnMaterial2 = repo.createMaterial("multiple-materials/trunk/part2", "part2");
@@ -202,7 +202,7 @@ public class SvnMultipleMaterialsTest {
     }
 
     @Test
-    public void shouldUpdateMaterialToItsDestFolder() throws Exception {
+    public void shouldUpdateMaterialToItsDestFolder() {
         SvnMaterial material1 = repo.createMaterial("multiple-materials/trunk/part1", "part1");
 
         MaterialRevision materialRevision = new MaterialRevision(material1, material1.latestModification(pipelineDir, new TestSubprocessExecutionContext()));
@@ -212,7 +212,7 @@ public class SvnMultipleMaterialsTest {
     }
 
     @Test
-    public void shouldIgnoreDestinationFolderWhenServerSide() throws Exception {
+    public void shouldIgnoreDestinationFolderWhenServerSide() {
         SvnMaterial material1 = repo.createMaterial("multiple-materials/trunk/part1", "part1");
 
         MaterialRevision materialRevision = new MaterialRevision(material1, material1.latestModification(pipelineDir, new TestSubprocessExecutionContext()));
@@ -246,7 +246,7 @@ public class SvnMultipleMaterialsTest {
     }
 
     private void updateMaterials(Materials materials, Revision revision) {
-        ProcessOutputStreamConsumer outputStreamConsumer = inMemoryConsumer();
+        ProcessOutputStreamConsumer<InMemoryConsumer, InMemoryConsumer> outputStreamConsumer = ProcessOutputStreamConsumer.inMemoryConsumer();
         TestSubprocessExecutionContext execCtx = new TestSubprocessExecutionContext();
         materials.cleanUp(pipelineDir, outputStreamConsumer);
         for (Material material : materials) {

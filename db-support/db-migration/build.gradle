@@ -14,19 +14,14 @@
  * limitations under the License.
  */
 
-plugins {
-  id 'java'
-}
-
 dependencies {
   annotationProcessor project.deps.lombok
   compileOnly project.deps.lombok
 
-  implementation project.deps.commonsDbcp
   implementation project.deps.commonsLang3
   implementation project.deps.gson
-  implementation project.deps.springContext
   implementation project.deps.jakartaAnnotation
+  compileOnly project.deps.jetBrainsAnnotations
 
   implementation(project.deps.liquibase) {
     // Not needed, according to https://github.com/liquibase/liquibase/issues/1866
@@ -39,18 +34,20 @@ dependencies {
   }
   implementation project.deps.slf4jApi
   runtimeOnly project.deps.liquibaseSlf4j
-  testRuntimeOnly project.deps.logback
 
   testImplementation project.deps.junit5Api
   testRuntimeOnly project.deps.junit5Engine
+  testRuntimeOnly project.deps.junit5PlatformLauncher
   testImplementation project.deps.assertJ
-  testImplementation project.deps.assertJ_DB
   testImplementation project.deps.mockitoCore
   testImplementation project.deps.mockitoJunit5
 
-  testImplementation(project.deps.testcontainersJdbc) {
-    exclude group: 'junit' // Test containers depends on legacy junit, see https://github.com/testcontainers/testcontainers-java/issues/970
-  }
+  testImplementation project.deps.commonsDbcp
   testImplementation project.deps.h2
-  testImplementation project(path: ':db-support:db-support-h2', configuration: 'runtimeElements')
+  testRuntimeOnly project(':db-support:db-support-h2')
+
+  testFixturesApi project.deps.testcontainersJdbc
+  testFixturesImplementation project.deps.assertJ_DB
+  testFixturesImplementation project.deps.assertJ
+  testFixturesRuntimeOnly project.deps.logback
 }

@@ -24,10 +24,10 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 public class NullTaskTest {
     @Test
-    public void shouldNotAllowSettingOfConfigAttributes() throws Exception {
+    public void shouldNotAllowSettingOfConfigAttributes() {
         Task task = new NullTask();
         try {
-            task.setConfigAttributes(new HashMap());
+            task.setConfigAttributes(new HashMap<>());
             fail("should have failed, as configuration of kill-all task is not allowed");
         } catch (UnsupportedOperationException e) {
             assertThat(e.getMessage()).isEqualTo("Not a configurable task");
@@ -35,7 +35,7 @@ public class NullTaskTest {
     }
 
     @Test
-    public void validateShouldReturnNoErrors() throws Exception {
+    public void validateShouldReturnNoErrors() {
         Task task = new NullTask();
         task.validate(null);
         assertThat(task.errors().isEmpty()).isTrue();

@@ -25,6 +25,7 @@ import com.thoughtworks.go.util.TimeProvider;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.ListBranchCommand;
 import org.eclipse.jgit.api.errors.GitAPIException;
+import org.eclipse.jgit.errors.ConfigInvalidException;
 import org.eclipse.jgit.lib.ConfigConstants;
 import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.StoredConfig;
@@ -63,7 +64,7 @@ public class ConfigRepositoryTest {
     }
 
     @AfterEach
-    public void tearDown() throws Exception {
+    public void tearDown() {
         configRepoRawGit.close();
         configRepo.getGitRepo().close();
     }
@@ -76,9 +77,20 @@ public class ConfigRepositoryTest {
         assertThat(configRepo.getRevision("md5-v2").getContent()).isEqualTo("v1 v2");
     }
 
-    @Test
+    @Test @SuppressWarnings("try")
     public void shouldBeAbleToCheckInWithGlobalGpgSigningEnabled() throws Exception {
         try (UndoableUserGitConfig ignored = new UndoableUserGitConfig(c -> c.setBoolean(ConfigConstants.CONFIG_COMMIT_SECTION, null, ConfigConstants.CONFIG_KEY_GPGSIGN, true))) {
+            configRepo = new ConfigRepository(systemEnvironment);
+            configRepo.initialize();
+            configRepo.checkin(new GoConfigRevision("v1", "md5-v1", "user-name", "100.3.9", new TimeProvider()));
+            assertThat(configRepo.getRevision("md5-v1").getContent()).isEqualTo("v1");
+            assertThat(configRepo.getCurrentRevCommit().getRawGpgSignature()).isNull();
+        }
+    }
+
+    @Test @SuppressWarnings("try")
+    public void shouldBeAbleToCheckInWithPossiblyUnsupportedGlobalGpgSettings() throws Exception {
+        try (UndoableUserGitConfig ignored = new UndoableUserGitConfig(c -> c.setString(ConfigConstants.CONFIG_GPG_SECTION, null, ConfigConstants.CONFIG_KEY_FORMAT, "ssh"))) {
             configRepo = new ConfigRepository(systemEnvironment);
             configRepo.initialize();
             configRepo.checkin(new GoConfigRevision("v1", "md5-v1", "user-name", "100.3.9", new TimeProvider()));
@@ -97,7 +109,7 @@ public class ConfigRepositoryTest {
         }
 
         @Override
-        public void close() throws Exception {
+        public void close() throws ConfigInvalidException, IOException {
             StoredConfig config = SystemReader.getInstance().getUserConfig();
             config.fromText(originalConfig);
         }
@@ -121,7 +133,7 @@ public class ConfigRepositoryTest {
         goConfigRevisions = configRepo.getCommits(3, 3);
 
         assertThat(goConfigRevisions.size()).isEqualTo(1);
-        assertThat(goConfigRevisions.get(0).getMd5()).isEqualTo("md5-v1");
+        assertThat(goConfigRevisions.getFirst().getMd5()).isEqualTo("md5-v1");
     }
 
     @Test
@@ -327,7 +339,7 @@ public class ConfigRepositoryTest {
 
         List<Ref> branches = getAllBranches();
         assertThat(branches.size()).isEqualTo(1);
-        assertThat(branches.get(0).getName().endsWith("master")).isTrue();
+        assertThat(branches.getFirst().getName().endsWith("master")).isTrue();
         assertThat(configRepo.getCurrentRevCommit()).isEqualTo(currentRevCommitOnMaster);
     }
 
@@ -345,7 +357,7 @@ public class ConfigRepositoryTest {
         assertThat(mergedConfig).isEqualTo("1st\nsecond\nthird\n");
         List<Ref> branches = getAllBranches();
         assertThat(branches.size()).isEqualTo(1);
-        assertThat(branches.get(0).getName().endsWith("master")).isTrue();
+        assertThat(branches.getFirst().getName().endsWith("master")).isTrue();
         assertThat(configRepo.getCurrentRevCommit()).isEqualTo(currentRevCommitOnMaster);
     }
 
@@ -438,6 +450,14 @@ public class ConfigRepositoryTest {
         configRepo.checkin(goConfigRevision("v1", "md5-1"));
         configRepo.checkin(goConfigRevision("v2", "md5-2"));
         assertThat(configRepo.commitCountOnMaster()).isEqualTo(2L);
+    }
+
+    @Test
+    public void shouldStripTillLastOccurrenceOfGivenString() {
+        assertThat(ConfigRepository.stripTillLastOccurrenceOf("HelloWorld@@\\nfoobar\\nquux@@keep_this", "@@")).isEqualTo("keep_this");
+        assertThat(ConfigRepository.stripTillLastOccurrenceOf("HelloWorld", "@@")).isEqualTo("HelloWorld");
+        assertThat(ConfigRepository.stripTillLastOccurrenceOf(null, "@@")).isNull();
+        assertThat(ConfigRepository.stripTillLastOccurrenceOf("", "@@")).isEmpty();
     }
 
     private GoConfigRevision goConfigRevision(String fileContent, String md5) {

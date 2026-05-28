@@ -72,10 +72,10 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 
+import static com.thoughtworks.go.domain.buildcause.BuildCause.APPROVER_AUTOMATICALLY_TRIGGERED;
 import static com.thoughtworks.go.helper.MaterialConfigsMother.hg;
 import static com.thoughtworks.go.helper.ModificationsMother.modifyNoFiles;
 import static com.thoughtworks.go.helper.ModificationsMother.modifySomeFiles;
-import static com.thoughtworks.go.util.GoConstants.DEFAULT_APPROVED_BY;
 import static com.thoughtworks.go.util.TestUtils.sleepQuietly;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
@@ -153,10 +153,9 @@ public class BuildAssignmentServiceIntegrationTest {
 
     public Subversion repository;
     public static TestRepo testRepo;
-    private PipelineWithTwoStages fixture;
-    private String md5 = "md5-test";
-    private Username loserUser = new Username(new CaseInsensitiveString("loser"));
-    private ConfigCache configCache;
+    private PipelineWithTwoStages pipelineFixture;
+    private final String md5 = "md5-test";
+    private final Username loserUser = new Username(new CaseInsensitiveString("loser"));
     private ConfigElementImplementationRegistry registry;
 
     @BeforeAll
@@ -167,14 +166,10 @@ public class BuildAssignmentServiceIntegrationTest {
     @BeforeEach
     public void setUp(@TempDir Path tempDir) throws Exception {
         maintenanceModeService.update(new ServerMaintenanceMode(false, "admin", new Date()));
-        configCache = new ConfigCache();
         registry = ConfigElementImplementationRegistryMother.withNoPlugins();
         configHelper = new GoConfigFileHelper().usingCruiseConfigDao(goConfigDao);
-        configHelper.onSetUp();
-
-        dbHelper.onSetUp();
-        fixture = new PipelineWithTwoStages(materialRepository, transactionTemplate, tempDir);
-        fixture.usingConfigHelper(configHelper).usingDbHelper(dbHelper).onSetUp();
+        pipelineFixture = new PipelineWithTwoStages(materialRepository, transactionTemplate, tempDir);
+        pipelineFixture.usingConfigHelper(configHelper).usingDbHelper(dbHelper).onSetUp();
 
         repository = new SvnCommand(null, testRepo.projectRepositoryUrl());
         evolveConfig = configHelper.addPipeline("evolve", STAGE_NAME, repository, "unit");
@@ -192,9 +187,7 @@ public class BuildAssignmentServiceIntegrationTest {
         notifier.enableUpdates();
         goCache.clear();
         agentService.clearAll();
-        fixture.onTearDown();
-        dbHelper.onTearDown();
-        configHelper.onTearDown();
+        pipelineFixture.onTearDown();
         FileUtils.deleteQuietly(goConfigService.artifactsDir());
         agentAssignment.clear();
     }
@@ -203,7 +196,7 @@ public class BuildAssignmentServiceIntegrationTest {
     public void shouldRescheduleAbandonedBuild() {
         AgentIdentifier instance = agent(AgentMother.localAgent());
         Pipeline pipeline = instanceFactory.createPipelineInstance(evolveConfig, modifyNoFiles(evolveConfig), new DefaultSchedulingContext(
-                DEFAULT_APPROVED_BY), md5, new TimeProvider());
+            APPROVER_AUTOMATICALLY_TRIGGERED), md5, new TimeProvider());
         dbHelper.savePipelineWithStagesAndMaterials(pipeline);
         buildAssignmentService.onConfigChange(goConfigService.getCurrentConfig());
         buildAssignmentService.onTimer();
@@ -219,7 +212,7 @@ public class BuildAssignmentServiceIntegrationTest {
     }
 
     @Test
-    public void shouldNotAssignWorkToDeniedAgent() throws Exception {
+    public void shouldNotAssignWorkToDeniedAgent() {
         Agent deniedAgentConfig = AgentMother.localAgent();
         deniedAgentConfig.disable();
 
@@ -230,7 +223,7 @@ public class BuildAssignmentServiceIntegrationTest {
     @Test
     public void shouldNotAssignWorkWhenPipelineScheduledWithStaleMaterials() {
         AgentIdentifier instance = agent(AgentMother.localAgent());
-        Pipeline pipeline = instanceFactory.createPipelineInstance(evolveConfig, modifyNoFiles(evolveConfig), new DefaultSchedulingContext(DEFAULT_APPROVED_BY), md5, new TimeProvider());
+        Pipeline pipeline = instanceFactory.createPipelineInstance(evolveConfig, modifyNoFiles(evolveConfig), new DefaultSchedulingContext(APPROVER_AUTOMATICALLY_TRIGGERED), md5, new TimeProvider());
         dbHelper.savePipelineWithStagesAndMaterials(pipeline);
         evolveConfig.setMaterialConfigs(new MaterialConfigs(hg("foo", null)));
         configHelper.removePipeline(CaseInsensitiveString.str(evolveConfig.name()));
@@ -242,9 +235,9 @@ public class BuildAssignmentServiceIntegrationTest {
     }
 
     @Test
-    public void shouldNotAssignCancelledJob() throws Exception {
+    public void shouldNotAssignCancelledJob() {
         AgentIdentifier instance = agent(AgentMother.localAgent());
-        Pipeline pipeline = instanceFactory.createPipelineInstance(evolveConfig, modifyNoFiles(evolveConfig), new DefaultSchedulingContext(DEFAULT_APPROVED_BY), md5, new TimeProvider());
+        Pipeline pipeline = instanceFactory.createPipelineInstance(evolveConfig, modifyNoFiles(evolveConfig), new DefaultSchedulingContext(APPROVER_AUTOMATICALLY_TRIGGERED), md5, new TimeProvider());
         dbHelper.savePipelineWithStagesAndMaterials(pipeline);
         buildAssignmentService.onConfigChange(goConfigService.getCurrentConfig());
         JobInstance job = buildOf(pipeline);
@@ -259,7 +252,7 @@ public class BuildAssignmentServiceIntegrationTest {
         Agent agent = AgentMother.remoteAgent();
         agentService.saveOrUpdate(agent);
 
-        fixture.createPipelineWithFirstStageScheduled();
+        pipelineFixture.createPipelineWithFirstStageScheduled();
         buildAssignmentService.onTimer();
 
         AgentInstance agentInstance = agentService.findAgent(agent.getUuid());
@@ -271,36 +264,36 @@ public class BuildAssignmentServiceIntegrationTest {
     }
 
     @Test
-    public void shouldCancelOutOfDateBuilds() throws Exception {
-        fixture.createPipelineWithFirstStageScheduled();
+    public void shouldCancelOutOfDateBuilds() {
+        pipelineFixture.createPipelineWithFirstStageScheduled();
         buildAssignmentService.onTimer();
-        configHelper.removeStage(fixture.pipelineName, fixture.devStage);
+        configHelper.removeStage(pipelineFixture.pipelineName, pipelineFixture.devStage);
 
         buildAssignmentService.onConfigChange(goConfigService.getCurrentConfig());
 
-        Pipeline pipeline = pipelineDao.mostRecentPipeline(fixture.pipelineName);
-        JobInstance job = pipeline.getFirstStage().getJobInstances().first();
+        Pipeline pipeline = pipelineDao.mostRecentPipeline(pipelineFixture.pipelineName);
+        JobInstance job = pipeline.getFirstStage().getJobInstances().getFirst();
         assertThat(job.getState()).isEqualTo(JobState.Completed);
         assertThat(job.getResult()).isEqualTo(JobResult.Cancelled);
     }
 
     @Test
-    public void shouldCancelBuildsForDeletedStagesWhenPipelineConfigChanges() throws Exception {
+    public void shouldCancelBuildsForDeletedStagesWhenPipelineConfigChanges() {
         buildAssignmentService.initialize();
 
-        fixture.createPipelineWithFirstStageScheduled();
+        pipelineFixture.createPipelineWithFirstStageScheduled();
         buildAssignmentService.onTimer();
 
-        PipelineConfig originalPipelineConfig = configHelper.getCachedGoConfig().currentConfig().getPipelineConfigByName(new CaseInsensitiveString(fixture.pipelineName));
+        PipelineConfig originalPipelineConfig = goConfigDao.currentConfig().getPipelineConfigByName(new CaseInsensitiveString(pipelineFixture.pipelineName));
         PipelineConfig pipelineConfig = configHelper.deepClone(originalPipelineConfig);
-        String md5 = entityHashingService.hashForEntity(originalPipelineConfig, fixture.groupName);
-        StageConfig devStage = pipelineConfig.findBy(new CaseInsensitiveString(fixture.devStage));
+        String md5 = entityHashingService.hashForEntity(originalPipelineConfig, pipelineFixture.groupName);
+        StageConfig devStage = pipelineConfig.findBy(new CaseInsensitiveString(pipelineFixture.devStage));
         pipelineConfig.remove(devStage);
         HttpLocalizedOperationResult result = new HttpLocalizedOperationResult();
-        pipelineConfigService.updatePipelineConfig(loserUser, pipelineConfig, fixture.groupName, md5, result);
+        pipelineConfigService.updatePipelineConfig(loserUser, pipelineConfig, pipelineFixture.groupName, md5, result);
 
-        Pipeline pipeline = pipelineDao.mostRecentPipeline(fixture.pipelineName);
-        JobInstance job = pipeline.getFirstStage().getJobInstances().first();
+        Pipeline pipeline = pipelineDao.mostRecentPipeline(pipelineFixture.pipelineName);
+        JobInstance job = pipeline.getFirstStage().getJobInstances().getFirst();
         assertThat(job.getState()).isEqualTo(JobState.Completed);
         assertThat(job.getResult()).isEqualTo(JobResult.Cancelled);
 
@@ -312,50 +305,50 @@ public class BuildAssignmentServiceIntegrationTest {
     @Test
     public void shouldCancelBuildsForDeletedJobsWhenPipelineConfigChanges(@TempDir Path tempDir) throws Exception {
         buildAssignmentService.initialize();
-        fixture = new PipelineWithTwoStages(materialRepository, transactionTemplate, tempDir).usingTwoJobs();
-        fixture.usingConfigHelper(configHelper).usingDbHelper(dbHelper).onSetUp();
-        fixture.createPipelineWithFirstStageScheduled();
+        pipelineFixture = new PipelineWithTwoStages(materialRepository, transactionTemplate, tempDir).usingTwoJobs();
+        pipelineFixture.usingConfigHelper(configHelper).usingDbHelper(dbHelper).onSetUp();
+        pipelineFixture.createPipelineWithFirstStageScheduled();
 
         buildAssignmentService.onTimer();
 
-        PipelineConfig originalPipelineConfig = configHelper.getCachedGoConfig().currentConfig().getPipelineConfigByName(new CaseInsensitiveString(fixture.pipelineName));
+        PipelineConfig originalPipelineConfig = configHelper.getGoConfigDao().currentConfig().getPipelineConfigByName(new CaseInsensitiveString(pipelineFixture.pipelineName));
         PipelineConfig pipelineConfig = configHelper.deepClone(originalPipelineConfig);
-        String xml = new MagicalGoConfigXmlWriter(configCache, registry).toXmlPartial(pipelineConfig);
-        String md5 = entityHashingService.hashForEntity(originalPipelineConfig, fixture.groupName);
-        StageConfig devStage = pipelineConfig.findBy(new CaseInsensitiveString(fixture.devStage));
-        devStage.getJobs().remove(devStage.jobConfigByConfigName(new CaseInsensitiveString(fixture.JOB_FOR_DEV_STAGE)));
-        pipelineConfigService.updatePipelineConfig(loserUser, pipelineConfig, fixture.groupName, md5, new HttpLocalizedOperationResult());
+        String xml = new MagicalGoConfigXmlWriter(registry).toXmlPartial(pipelineConfig);
+        String md5 = entityHashingService.hashForEntity(originalPipelineConfig, pipelineFixture.groupName);
+        StageConfig devStage = pipelineConfig.findBy(new CaseInsensitiveString(pipelineFixture.devStage));
+        devStage.getJobs().remove(devStage.jobConfigByConfigName(new CaseInsensitiveString(PipelineWithTwoStages.JOB_FOR_DEV_STAGE)));
+        pipelineConfigService.updatePipelineConfig(loserUser, pipelineConfig, pipelineFixture.groupName, md5, new HttpLocalizedOperationResult());
 
-        Pipeline pipeline = pipelineDao.mostRecentPipeline(fixture.pipelineName);
-        JobInstance deletedJob = pipeline.getFirstStage().getJobInstances().getByName(fixture.JOB_FOR_DEV_STAGE);
+        Pipeline pipeline = pipelineDao.mostRecentPipeline(pipelineFixture.pipelineName);
+        JobInstance deletedJob = pipeline.getFirstStage().getJobInstances().getByName(PipelineWithTwoStages.JOB_FOR_DEV_STAGE);
         assertThat(deletedJob.getState()).isEqualTo(JobState.Completed);
         assertThat(deletedJob.getResult()).isEqualTo(JobResult.Cancelled);
-        JobInstance retainedJob = pipeline.getFirstStage().getJobInstances().getByName(fixture.DEV_STAGE_SECOND_JOB);
+        JobInstance retainedJob = pipeline.getFirstStage().getJobInstances().getByName(PipelineWithTwoStages.DEV_STAGE_SECOND_JOB);
         assertThat(retainedJob.getState()).isEqualTo(JobState.Scheduled);
         assertThat(retainedJob.getResult()).isEqualTo(JobResult.Unknown);
 
         buildAssignmentService.onTimer();
         List<JobPlan> latestJobPlans = buildAssignmentService.jobPlans();
         assertThat(latestJobPlans.size()).isEqualTo(1);
-        assertThat(latestJobPlans.get(0).getName()).isEqualTo(retainedJob.getName());
+        assertThat(latestJobPlans.getFirst().getName()).isEqualTo(retainedJob.getName());
     }
 
     @Test
     public void shouldCancelBuildsForAllJobsWhenPipelineIsDeleted(@TempDir Path tempDir) throws Exception {
         buildAssignmentService.initialize();
-        fixture = new PipelineWithTwoStages(materialRepository, transactionTemplate, tempDir).usingTwoJobs();
-        fixture.usingConfigHelper(configHelper).usingDbHelper(dbHelper).onSetUp();
-        fixture.createPipelineWithFirstStageScheduled();
+        pipelineFixture = new PipelineWithTwoStages(materialRepository, transactionTemplate, tempDir).usingTwoJobs();
+        pipelineFixture.usingConfigHelper(configHelper).usingDbHelper(dbHelper).onSetUp();
+        pipelineFixture.createPipelineWithFirstStageScheduled();
 
         buildAssignmentService.onTimer();
 
-        PipelineConfig pipelineConfig = configHelper.deepClone(configHelper.getCachedGoConfig().currentConfig().getPipelineConfigByName(new CaseInsensitiveString(fixture.pipelineName)));
+        PipelineConfig pipelineConfig = configHelper.deepClone(configHelper.getGoConfigDao().currentConfig().getPipelineConfigByName(new CaseInsensitiveString(pipelineFixture.pipelineName)));
 
         pipelineConfigService.deletePipelineConfig(loserUser, pipelineConfig, new HttpLocalizedOperationResult());
 
-        Pipeline pipeline = pipelineDao.mostRecentPipeline(fixture.pipelineName);
-        JobInstance job1 = pipeline.getFirstStage().getJobInstances().getByName(fixture.JOB_FOR_DEV_STAGE);
-        JobInstance job2 = pipeline.getFirstStage().getJobInstances().getByName(fixture.DEV_STAGE_SECOND_JOB);
+        Pipeline pipeline = pipelineDao.mostRecentPipeline(pipelineFixture.pipelineName);
+        JobInstance job1 = pipeline.getFirstStage().getJobInstances().getByName(PipelineWithTwoStages.JOB_FOR_DEV_STAGE);
+        JobInstance job2 = pipeline.getFirstStage().getJobInstances().getByName(PipelineWithTwoStages.DEV_STAGE_SECOND_JOB);
 
         assertThat(job1.getState()).isEqualTo(JobState.Completed);
         assertThat(job1.getResult()).isEqualTo(JobResult.Cancelled);
@@ -368,18 +361,18 @@ public class BuildAssignmentServiceIntegrationTest {
     }
 
     @Test
-    public void shouldCancelBuildBelongingToNonExistentPipeline() throws Exception {
-        fixture.createPipelineWithFirstStageScheduled();
+    public void shouldCancelBuildBelongingToNonExistentPipeline() {
+        pipelineFixture.createPipelineWithFirstStageScheduled();
         buildAssignmentService.onTimer();
 
-        configHelper.removePipeline(fixture.pipelineName);
+        configHelper.removePipeline(pipelineFixture.pipelineName);
 
         Agent agent = AgentMother.localAgent();
         agent.setResources("some-other-resource");
 
-        assertThat(buildAssignmentService.assignWorkToAgent(agent(agent))).isEqualTo((BuildAssignmentService.NO_WORK));
-        Pipeline pipeline = pipelineDao.mostRecentPipeline(fixture.pipelineName);
-        JobInstance job = pipeline.getFirstStage().getJobInstances().first();
+        assertThat(buildAssignmentService.assignWorkToAgent(agent(agent))).isEqualTo(BuildAssignmentService.NO_WORK);
+        Pipeline pipeline = pipelineDao.mostRecentPipeline(pipelineFixture.pipelineName);
+        JobInstance job = pipeline.getFirstStage().getJobInstances().getFirst();
         assertThat(job.getState()).isEqualTo(JobState.Completed);
         assertThat(job.getResult()).isEqualTo(JobResult.Cancelled);
         Stage stage = stageDao.findStageWithIdentifier(job.getIdentifier().getStageIdentifier());
@@ -389,9 +382,9 @@ public class BuildAssignmentServiceIntegrationTest {
 
     @Test
     public void shouldNotReloadScheduledJobPlansWhenAgentWorkAssignmentIsInProgress() throws Exception {
-        fixture.createPipelineWithFirstStageScheduled();
-        Pipeline pipeline = pipelineDao.mostRecentPipeline(fixture.pipelineName);
-        JobInstance job = pipeline.getFirstStage().getJobInstances().first();
+        pipelineFixture.createPipelineWithFirstStageScheduled();
+        Pipeline pipeline = pipelineDao.mostRecentPipeline(pipelineFixture.pipelineName);
+        JobInstance job = pipeline.getFirstStage().getJobInstances().getFirst();
 
         final JobInstanceService mockJobInstanceService = mock(JobInstanceService.class);
 
@@ -424,7 +417,6 @@ public class BuildAssignmentServiceIntegrationTest {
 
                 buildAssignmentServiceUnderTest.assignWorkToAgent(agent(agent));
             } catch (Throwable e) {
-                e.printStackTrace();
                 fromThread[0] = e;
             }
         }, "assignmentThread");
@@ -438,17 +430,17 @@ public class BuildAssignmentServiceIntegrationTest {
     }
 
     @Test
-    public void shouldCancelBuildBelongingToNonExistentPipelineWhenCreatingWork() throws Exception {
-        fixture.createPipelineWithFirstStageScheduled();
-        Pipeline pipeline = pipelineDao.mostRecentPipeline(fixture.pipelineName);
+    public void shouldCancelBuildBelongingToNonExistentPipelineWhenCreatingWork() {
+        pipelineFixture.createPipelineWithFirstStageScheduled();
+        Pipeline pipeline = pipelineDao.mostRecentPipeline(pipelineFixture.pipelineName);
 
         ScheduledPipelineLoader scheduledPipelineLoader = mock(ScheduledPipelineLoader.class);
-        when(scheduledPipelineLoader.pipelineWithPasswordAwareBuildCauseByBuildId(pipeline.getFirstStage().getJobInstances().first().getId())).thenThrow(
-                new RecordNotFoundException(EntityType.Pipeline, fixture.pipelineName));
+        when(scheduledPipelineLoader.pipelineWithPasswordAwareBuildCauseByBuildId(pipeline.getFirstStage().getJobInstances().getFirst().getId())).thenThrow(
+                new RecordNotFoundException(EntityType.Pipeline, pipelineFixture.pipelineName));
 
         GoConfigService mockGoConfigService = mock(GoConfigService.class);
         CruiseConfig config = configHelper.currentConfig();
-        configHelper.removePipeline(fixture.pipelineName, config);
+        configHelper.removePipeline(pipelineFixture.pipelineName, config);
         when(mockGoConfigService.getCurrentConfig()).thenReturn(config);
 
         buildAssignmentService = new BuildAssignmentService(mockGoConfigService, jobInstanceService, scheduleService, agentService, environmentConfigService,
@@ -466,9 +458,9 @@ public class BuildAssignmentServiceIntegrationTest {
             // ok
         }
 
-        pipeline = pipelineDao.mostRecentPipeline(fixture.pipelineName);
+        pipeline = pipelineDao.mostRecentPipeline(pipelineFixture.pipelineName);
 
-        JobInstance job = pipeline.getFirstStage().getJobInstances().first();
+        JobInstance job = pipeline.getFirstStage().getJobInstances().getFirst();
         assertThat(job.getState()).isEqualTo(JobState.Completed);
         assertThat(job.getResult()).isEqualTo(JobResult.Cancelled);
         Stage stage = stageDao.findStageWithIdentifier(job.getIdentifier().getStageIdentifier());
@@ -478,7 +470,7 @@ public class BuildAssignmentServiceIntegrationTest {
 
     @Test
     public void shouldBeAbleToSerializeAndDeserializeBuildWork() throws Exception {
-        Pipeline pipeline1 = instanceFactory.createPipelineInstance(evolveConfig, modifySomeFiles(evolveConfig), new DefaultSchedulingContext(DEFAULT_APPROVED_BY), md5, new TimeProvider());
+        Pipeline pipeline1 = instanceFactory.createPipelineInstance(evolveConfig, modifySomeFiles(evolveConfig), new DefaultSchedulingContext(APPROVER_AUTOMATICALLY_TRIGGERED), md5, new TimeProvider());
         dbHelper.savePipelineWithStagesAndMaterials(pipeline1);
 
         buildAssignmentService.onTimer();
@@ -493,9 +485,9 @@ public class BuildAssignmentServiceIntegrationTest {
     }
 
     @Test
-    public void shouldCreateWorkWithFetchMaterialsFlagFromStageConfig() throws Exception {
+    public void shouldCreateWorkWithFetchMaterialsFlagFromStageConfig() {
         evolveConfig.getFirstStageConfig().setFetchMaterials(true);
-        Pipeline pipeline1 = instanceFactory.createPipelineInstance(evolveConfig, modifySomeFiles(evolveConfig), new DefaultSchedulingContext(DEFAULT_APPROVED_BY), md5, new TimeProvider());
+        Pipeline pipeline1 = instanceFactory.createPipelineInstance(evolveConfig, modifySomeFiles(evolveConfig), new DefaultSchedulingContext(APPROVER_AUTOMATICALLY_TRIGGERED), md5, new TimeProvider());
         dbHelper.savePipelineWithStagesAndMaterials(pipeline1);
 
         buildAssignmentService.onTimer();
@@ -519,7 +511,7 @@ public class BuildAssignmentServiceIntegrationTest {
      * ---> :: material dependency
      */
     @Test
-    public void shouldCreateWork_withAncestorFetchArtifactCalls_resolvedToRelevantStage() throws Exception {
+    public void shouldCreateWork_withAncestorFetchArtifactCalls_resolvedToRelevantStage() {
         configHelper.addPipeline("uppest", "uppest-stage");
         configHelper.addStageToPipeline("uppest", "uppest-stage-2");
         PipelineConfig uppest = configHelper.addStageToPipeline("uppest", "uppest-stage-3");
@@ -547,7 +539,7 @@ public class BuildAssignmentServiceIntegrationTest {
         configHelper.replaceAllJobsInStage("downest", "downest-stage", new JobConfig(new CaseInsensitiveString("fetcher"), new ResourceConfigs("fetcher"), new ArtifactTypeConfigs(), allFetchTasks));
         PipelineConfig downest = goConfigService.getCurrentConfig().pipelineConfigByName(new CaseInsensitiveString("downest"));
 
-        DefaultSchedulingContext defaultSchedulingCtx = new DefaultSchedulingContext(DEFAULT_APPROVED_BY);
+        DefaultSchedulingContext defaultSchedulingCtx = new DefaultSchedulingContext(APPROVER_AUTOMATICALLY_TRIGGERED);
         Pipeline uppestInstanceForUpper = instanceFactory.createPipelineInstance(uppest, modifySomeFiles(uppest), defaultSchedulingCtx, md5, new TimeProvider());
         dbHelper.savePipelineWithStagesAndMaterials(uppestInstanceForUpper);
         dbHelper.passStage(uppestInstanceForUpper.findStage("uppest-stage"));
@@ -587,7 +579,7 @@ public class BuildAssignmentServiceIntegrationTest {
         BuildWork work = (BuildWork) buildAssignmentService.assignWorkToAgent(agent(agent));
 
         List<Builder> builders = work.getAssignment().getBuilders();
-        FetchArtifactBuilder fooZipFetch = (FetchArtifactBuilder) builders.get(0);
+        FetchArtifactBuilder fooZipFetch = (FetchArtifactBuilder) builders.getFirst();
         assertThat(fooZipFetch.artifactLocator()).isEqualTo("uppest/1/uppest-stage/latest/unit/foo.zip");
         FetchArtifactBuilder barZipFetch = (FetchArtifactBuilder) builders.get(1);
         assertThat(barZipFetch.artifactLocator()).isEqualTo("uppest/2/uppest-stage/1/unit/bar.zip");
@@ -611,11 +603,11 @@ public class BuildAssignmentServiceIntegrationTest {
     }
 
     @Test
-    public void shouldNotScheduleIfAgentDoesNotHaveResources() throws Exception {
+    public void shouldNotScheduleIfAgentDoesNotHaveResources() {
         JobConfig plan = evolveConfig.findBy(new CaseInsensitiveString(STAGE_NAME)).jobConfigByInstanceName("unit", true);
         plan.addResourceConfig("some-resource");
 
-        scheduleHelper.schedule(evolveConfig, modifySomeFiles(evolveConfig), DEFAULT_APPROVED_BY);
+        scheduleHelper.schedule(evolveConfig, modifySomeFiles(evolveConfig), APPROVER_AUTOMATICALLY_TRIGGERED);
 
         Work work = buildAssignmentService.assignWorkToAgent(agent(AgentMother.localAgent()));
 
@@ -628,11 +620,11 @@ public class BuildAssignmentServiceIntegrationTest {
     }
 
     @Test
-    public void shouldNotScheduleIfAgentDoesNotHaveMatchingResources() throws Exception {
+    public void shouldNotScheduleIfAgentDoesNotHaveMatchingResources() {
         JobConfig plan = evolveConfig.findBy(new CaseInsensitiveString(STAGE_NAME)).jobConfigByInstanceName("unit", true);
         plan.addResourceConfig("some-resource");
 
-        scheduleHelper.schedule(evolveConfig, modifySomeFiles(evolveConfig), DEFAULT_APPROVED_BY);
+        scheduleHelper.schedule(evolveConfig, modifySomeFiles(evolveConfig), APPROVER_AUTOMATICALLY_TRIGGERED);
 
         Agent agent = AgentMother.localAgent();
         agent.setResources("some-other-resource");
@@ -648,11 +640,11 @@ public class BuildAssignmentServiceIntegrationTest {
     }
 
     @Test
-    public void shouldScheduleIfAgentMatchingResources() throws Exception {
+    public void shouldScheduleIfAgentMatchingResources() {
         JobConfig jobConfig = evolveConfig.findBy(new CaseInsensitiveString(STAGE_NAME)).jobConfigByInstanceName("unit", true);
         jobConfig.addResourceConfig("some-resource");
 
-        scheduleHelper.schedule(evolveConfig, modifySomeFiles(evolveConfig), DEFAULT_APPROVED_BY);
+        scheduleHelper.schedule(evolveConfig, modifySomeFiles(evolveConfig), APPROVER_AUTOMATICALLY_TRIGGERED);
 
         Agent agent = AgentMother.localAgent();
         agent.setResources("some-resource");
@@ -665,20 +657,20 @@ public class BuildAssignmentServiceIntegrationTest {
         JobInstance job = pipeline.findStage(STAGE_NAME).findJob("unit");
 
         JobPlan loadedPlan = jobInstanceDao.loadPlan(job.getId());
-        assertThat((List<ResourceConfig>) loadedPlan.getResources().toResourceConfigs()).isEqualTo(jobConfig.resourceConfigs());
+        assertThat(loadedPlan.getResources().toResourceConfigs()).isEqualTo(jobConfig.resourceConfigs());
 
         assertThat(job.getState()).isEqualTo(JobState.Assigned);
         assertThat(job.getAgentUuid()).isEqualTo(agent.getUuid());
     }
 
     @Test
-    public void shouldNotScheduleJobsDuringServerMaintenanceMode() throws Exception {
+    public void shouldNotScheduleJobsDuringServerMaintenanceMode() {
         maintenanceModeService.update(new ServerMaintenanceMode(true, "admin", new Date()));
 
         JobConfig jobConfig = evolveConfig.findBy(new CaseInsensitiveString(STAGE_NAME)).jobConfigByInstanceName("unit", true);
         jobConfig.addResourceConfig("some-resource");
 
-        scheduleHelper.schedule(evolveConfig, modifySomeFiles(evolveConfig), DEFAULT_APPROVED_BY);
+        scheduleHelper.schedule(evolveConfig, modifySomeFiles(evolveConfig), APPROVER_AUTOMATICALLY_TRIGGERED);
 
         Agent agent = AgentMother.localAgent();
         agent.setResources("some-resource");
@@ -691,18 +683,18 @@ public class BuildAssignmentServiceIntegrationTest {
         JobInstance job = pipeline.findStage(STAGE_NAME).findJob("unit");
 
         JobPlan loadedPlan = jobInstanceDao.loadPlan(job.getId());
-        assertThat((List<ResourceConfig>) loadedPlan.getResources().toResourceConfigs()).isEqualTo(jobConfig.resourceConfigs());
+        assertThat(loadedPlan.getResources().toResourceConfigs()).isEqualTo(jobConfig.resourceConfigs());
 
         assertThat(job.getState()).isEqualTo(JobState.Scheduled);
         assertNull(job.getAgentUuid());
     }
 
     @Test
-    public void shouldReScheduleToCorrectAgent() throws Exception {
+    public void shouldReScheduleToCorrectAgent() {
         JobConfig plan = evolveConfig.findBy(new CaseInsensitiveString(STAGE_NAME)).jobConfigByInstanceName("unit", true);
         plan.addResourceConfig("some-resource");
 
-        scheduleHelper.schedule(evolveConfig, modifySomeFiles(evolveConfig), DEFAULT_APPROVED_BY);
+        scheduleHelper.schedule(evolveConfig, modifySomeFiles(evolveConfig), APPROVER_AUTOMATICALLY_TRIGGERED);
 
         buildAssignmentService.onTimer();
 
@@ -738,10 +730,10 @@ public class BuildAssignmentServiceIntegrationTest {
         CruiseConfig oldConfig = goConfigService.getCurrentConfig();
         ScheduleTestUtil.AddedPipeline p1 = u.saveConfigWith("p1", "s1", u.m(new HgMaterial("hg", null)));
         Pipeline p1_1 = instanceFactory.createPipelineInstance(p1.config, modifyNoFiles(p1.config), new DefaultSchedulingContext(
-                DEFAULT_APPROVED_BY), md5, new TimeProvider());
+            APPROVER_AUTOMATICALLY_TRIGGERED), md5, new TimeProvider());
         ScheduleTestUtil.AddedPipeline p2 = u.saveConfigWith("p2", "s1", u.m(new HgMaterial("hg", null)));
         Pipeline p2_1 = instanceFactory.createPipelineInstance(p2.config, modifyNoFiles(p2.config), new DefaultSchedulingContext(
-                DEFAULT_APPROVED_BY), md5, new TimeProvider());
+            APPROVER_AUTOMATICALLY_TRIGGERED), md5, new TimeProvider());
         dbHelper.savePipelineWithStagesAndMaterials(p1_1);
         dbHelper.savePipelineWithStagesAndMaterials(p2_1);
         CruiseConfig cruiseConfig = goConfigService.getCurrentConfig();
@@ -758,7 +750,7 @@ public class BuildAssignmentServiceIntegrationTest {
     }
 
     @Test
-    public void shouldCancelAScheduledJobInCaseStageHasBeenRenamed() throws Exception {
+    public void shouldCancelAScheduledJobInCaseStageHasBeenRenamed() {
         Material hgMaterial = new HgMaterial("url", "folder");
         String[] hgRevs = new String[]{"h1"};
         u.checkinInOrder(hgMaterial, hgRevs);
@@ -772,7 +764,7 @@ public class BuildAssignmentServiceIntegrationTest {
         buildAssignmentService.onTimer();   // To Reload Job Plans
         buildAssignmentService.onConfigChange(cruiseConfig);
         Stages allStages = stageDao.findAllStagesFor(originalPipelineRun.getName(), originalPipelineRun.getCounter());
-        assertThat(allStages.byName(CaseInsensitiveString.str(p1.config.first().name())).getState()).isEqualTo(StageState.Cancelled);
+        assertThat(allStages.byName(CaseInsensitiveString.str(p1.config.getFirst().name())).getState()).isEqualTo(StageState.Cancelled);
 
         u.checkinInOrder(hgMaterial, "h2");
         BuildCause buildCauseForRenamedPipeline = BuildCause.createWithModifications(u.mrs(u.mr(u.m(hgMaterial).material, true, "h2")), "user");
@@ -782,7 +774,7 @@ public class BuildAssignmentServiceIntegrationTest {
     }
 
     @Test
-    public void shouldNotCancelAScheduledJobInCaseThePipelineAndStageHaveBeenRenamedWithADifferentCase() throws Exception {
+    public void shouldNotCancelAScheduledJobInCaseThePipelineAndStageHaveBeenRenamedWithADifferentCase() {
         Material hgMaterial = new HgMaterial("url", "folder");
         String[] hgRevs = new String[]{"h1"};
         u.checkinInOrder(hgMaterial, hgRevs);
@@ -790,13 +782,13 @@ public class BuildAssignmentServiceIntegrationTest {
         ScheduleTestUtil.AddedPipeline p1 = u.saveConfigWith("ANOTHER_PIPELINE_WHICH_WILL_EVENTUALLY_CHANGE_CASE", "STAGE_WHICH_WILL_EVENTUALLY_CHANGE_CASE", u.m(hgMaterial));
         BuildCause buildCause = BuildCause.createWithModifications(u.mrs(u.mr(u.m(hgMaterial).material, true, hgRevs)), "user");
         Pipeline originalPipelineRun = scheduleService.schedulePipeline(p1.config.name(), buildCause);
-        ScheduleTestUtil.AddedPipeline renamedPipeline = u.renamePipelineAndFirstStage(p1, p1.config.name().toLower(), p1.config.getStages().first().name().toLower());
+        ScheduleTestUtil.AddedPipeline renamedPipeline = u.renamePipelineAndFirstStage(p1, p1.config.name().toLower(), p1.config.getStages().getFirst().name().toLower());
         CruiseConfig cruiseConfig = configHelper.load();
         buildAssignmentService.onTimer();   // To Reload Job Plans
         buildAssignmentService.onConfigChange(cruiseConfig);
 
         Stages allStages = stageDao.findAllStagesFor(originalPipelineRun.getName(), originalPipelineRun.getCounter());
-        assertThat(allStages.byName(CaseInsensitiveString.str(p1.config.first().name())).getState()).isEqualTo(StageState.Building);
+        assertThat(allStages.byName(CaseInsensitiveString.str(p1.config.getFirst().name())).getState()).isEqualTo(StageState.Building);
 
         u.checkinInOrder(hgMaterial, "h2");
         BuildCause buildCauseForRenamedPipeline = BuildCause.createWithModifications(u.mrs(u.mr(u.m(hgMaterial).material, true, "h2")), "user");
@@ -805,6 +797,6 @@ public class BuildAssignmentServiceIntegrationTest {
     }
 
     private JobInstance buildOf(Pipeline pipeline) {
-        return pipeline.getStages().first().getJobInstances().first();
+        return pipeline.getStages().getFirst().getJobInstances().getFirst();
     }
 }

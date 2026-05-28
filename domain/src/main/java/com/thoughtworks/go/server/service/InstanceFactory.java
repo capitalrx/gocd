@@ -39,7 +39,7 @@ public class InstanceFactory {
         EnvironmentVariables variables = EnvironmentVariables.toEnvironmentVariables(pipelineConfig.getVariables());
         variables.overrideWith(buildCause.getVariables());
 
-        return new Pipeline(CaseInsensitiveString.str(pipelineConfig.name()), pipelineConfig.getLabelTemplate(), buildCause, variables, createStageInstance(pipelineConfig.first(), context, md5, clock));
+        return new Pipeline(CaseInsensitiveString.str(pipelineConfig.name()), pipelineConfig.getLabelTemplate(), buildCause, variables, createStageInstance(pipelineConfig.getFirst(), context, md5, clock));
     }
 
     public Stage createStageInstance(PipelineConfig pipelineConfig, CaseInsensitiveString stageName, SchedulingContext context, String md5, Clock clock) {
@@ -57,7 +57,7 @@ public class InstanceFactory {
 
     public Stage createStageForRerunOfJobs(Stage stage, List<String> jobNames, SchedulingContext context, StageConfig stageConfig, Clock clock, String latestMd5) {
         Stage newStage = stage.createClone();
-        newStage.prepareForRerunOf(context, latestMd5);
+        newStage.prepareForRerunOf(context, latestMd5, clock);
         createRerunJobs(newStage, jobNames, context, stageConfig, clock);
         return newStage;
     }
@@ -86,8 +86,7 @@ public class InstanceFactory {
     private void createRerunJobs(Stage newStage, List<String> jobNames, SchedulingContext context, StageConfig stageConfig, Clock clock) {
         for (String jobName : jobNames) {
             JobInstances jobInstances = newStage.getJobInstances();
-            JobInstance oldJob = jobInstances.getByName(jobName);
-            jobInstances.remove(oldJob);
+            JobInstance oldJob = jobInstances.removeByName(jobName);
             createJobType(oldJob.isRunOnAllAgents(), oldJob.isRunMultipleInstance()).createRerunInstances(oldJob, jobInstances, context, stageConfig, clock, this);
         }
     }
@@ -112,7 +111,6 @@ public class InstanceFactory {
     }
 
     public JobPlan createJobPlan(JobConfig config, SchedulingContext context) {
-        JobIdentifier identifier = new JobIdentifier();
         String elasticProfileId = config.getElasticProfileId();
         String clusterProfileId = null;
         ElasticProfile elasticProfile = null;
@@ -131,6 +129,6 @@ public class InstanceFactory {
 
         return new DefaultJobPlan(new Resources(config.resourceConfigs()),
                 ArtifactPlan.toArtifactPlans(config.artifactTypeConfigs()),
-                -1, identifier, null, variables, new EnvironmentVariables(), elasticProfile, clusterProfile);
+                -1, new JobIdentifier(), null, variables, new EnvironmentVariables(), elasticProfile, clusterProfile);
     }
 }

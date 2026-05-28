@@ -20,30 +20,29 @@ import com.thoughtworks.go.config.PipelineConfig;
 import com.thoughtworks.go.config.StageConfig;
 import com.thoughtworks.go.domain.BaseCollection;
 import com.thoughtworks.go.domain.StageContainer;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 
+import java.util.Comparator;
 import java.util.Date;
+import java.util.Optional;
 
 import static com.thoughtworks.go.config.CaseInsensitiveString.str;
 
 public class StageInstanceModels extends BaseCollection<StageInstanceModel> implements StageContainer {
 
-    public Date getScheduledDate() {
-        Date earliestScheduledDate = null;
-        for (StageInstanceModel stage : this) {
-            if (!stage.isScheduled()) {
-                continue;
-            }
-            Date stageDate = stage.getScheduledDate();
-            if (earliestScheduledDate == null || stageDate.before(earliestScheduledDate)) {
-                earliestScheduledDate = stageDate;
-            }
-        }
-        return earliestScheduledDate;
+    public @Nullable Date getScheduledDate() {
+        return this.stream()
+            .filter(StageInstanceModel::isScheduled)
+            .min((o1, o2) -> Comparator.<Date>nullsFirst(Comparator.naturalOrder()).compare(o1.getScheduledDate(), o2.getScheduledDate()))
+            .map(StageInstanceModel::getScheduledDate)
+            .orElse(null);
     }
 
-    @Override public boolean add(StageInstanceModel stageInstanceModel) {
-        return super.add(stageInstanceModel);    //To change body of overridden methods use File | Settings | File Templates.
+    @Override
+    public boolean add(StageInstanceModel stageInstanceModel) {
+        return super.add(stageInstanceModel);
     }
 
     @Override
@@ -69,15 +68,11 @@ public class StageInstanceModels extends BaseCollection<StageInstanceModel> impl
         return null;
     }
 
-    public Boolean isLatestStageUnsuccessful() {
-        return latestStage().hasUnsuccessfullyCompleted();
-    }
-
-    public StageInstanceModel latestStage() {
-        if (size() == 0) {
+    public @Nullable StageInstanceModel latestStage() {
+        if (isEmpty()) {
             return null;
         }
-        StageInstanceModel latest = first();
+        StageInstanceModel latest = getFirst();
         for (int i = 1; i < size(); i++) {
             StageInstanceModel current = get(i);
             if (!(current instanceof NullStageHistoryItem) && current.getScheduledDate().after(latest.getScheduledDate())) {
@@ -85,10 +80,6 @@ public class StageInstanceModels extends BaseCollection<StageInstanceModel> impl
             }
         }
         return latest;
-    }
-
-    public Boolean isLatestStageSuccessful() {
-        return latestStage().hasPassed();
     }
 
     /**
@@ -104,17 +95,23 @@ public class StageInstanceModels extends BaseCollection<StageInstanceModel> impl
         return this;
     }
 
-    public boolean isLatestStage(StageInstanceModel stage) {
-        return latestStage().equals(stage);
-    }
-
     public void updateFutureStagesFrom(PipelineConfig pipelineConfig) {
-        StageInstanceModel lastStage = this.last();
+        Optional<StageInstanceModel> lastStage = getLastStage();
 
-        StageConfig nextStage = lastStage == null ? pipelineConfig.getFirstStageConfig() : pipelineConfig.nextStage(new CaseInsensitiveString(lastStage.getName()));
+        StageConfig nextStage;
+        if (lastStage.isEmpty()) {
+            nextStage = pipelineConfig.getFirstStageConfig();
+        } else {
+            nextStage = pipelineConfig.nextStageAfter(new CaseInsensitiveString(lastStage.get().getName()));
+        }
+
         while (nextStage != null && !this.hasStage(str(nextStage.name()))) {
             this.addFutureStage(str(nextStage.name()), !nextStage.requiresApproval());
-            nextStage = pipelineConfig.nextStage(nextStage.name());
+            nextStage = pipelineConfig.nextStageAfter(nextStage.name());
         }
+    }
+
+    private @NotNull Optional<StageInstanceModel> getLastStage() {
+        return isEmpty() ? Optional.empty() : Optional.of(getLast());
     }
 }

@@ -46,8 +46,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 import static org.mockito.Mockito.*;
 
-;
-
 @ExtendWith(MockitoExtension.class)
 class FelixGoPluginOSGiFrameworkTest {
     private static final String TEST_SYMBOLIC_NAME = "testplugin.descriptorValidator";
@@ -256,7 +254,7 @@ class FelixGoPluginOSGiFrameworkTest {
         List<ServiceReference<SomeInterface>> references = new ArrayList<>();
 
         for (SomeInterface someInterface : someInterfaces) {
-            ServiceReference<SomeInterface> reference = mock(ServiceReference.class);
+            @SuppressWarnings("unchecked") ServiceReference<SomeInterface> reference = mock(ServiceReference.class);
             Bundle bundle = mock(Bundle.class);
             lenient().when(reference.getBundle()).thenReturn(bundle);
             lenient().when(bundleContext.getService(reference)).thenReturn(someInterface);
@@ -269,7 +267,7 @@ class FelixGoPluginOSGiFrameworkTest {
     }
 
     private void registerService(SomeInterface someInterface, String pluginID, String extension) throws InvalidSyntaxException {
-        ServiceReference<SomeInterface> reference = mock(ServiceReference.class);
+        @SuppressWarnings("unchecked") ServiceReference<SomeInterface> reference = mock(ServiceReference.class);
 
         lenient().when(reference.getBundle()).thenReturn(bundle);
         lenient().when(bundleContext.getService(reference)).thenReturn(someInterface);
@@ -282,7 +280,7 @@ class FelixGoPluginOSGiFrameworkTest {
 
     private void registerService(String pluginID, GoPlugin... someInterfaces) throws InvalidSyntaxException {
         final List<ServiceReference<GoPlugin>> serviceReferences = Arrays.stream(someInterfaces).map(someInterface -> {
-            ServiceReference<GoPlugin> reference = mock(ServiceReference.class);
+            @SuppressWarnings("unchecked") ServiceReference<GoPlugin> reference = mock(ServiceReference.class);
             lenient().when(reference.getBundle()).thenReturn(bundle);
             when(bundleContext.getService(reference)).thenReturn(someInterface);
             when(registry.getPlugin(pluginID)).thenReturn(buildExpectedDescriptor(pluginID));

@@ -19,6 +19,7 @@ import org.springframework.web.servlet.view.AbstractView;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,26 +36,24 @@ public class JsonView extends AbstractView {
         this.requestContext = requestContext;
     }
 
-    //TODO: ChrisS - this should just be a normal HashMap
     public static JsonFakeMap asMap(Object json) {
         return new JsonFakeMap(json);
     }
 
     @Override
-    protected void renderMergedOutputModel(Map map, HttpServletRequest httpServletRequest,
-                                           HttpServletResponse httpServletResponse) throws Exception {
+    protected void renderMergedOutputModel(Map<String, Object> map, HttpServletRequest httpServletRequest,
+                                           HttpServletResponse httpServletResponse) throws IOException {
         if (requestContext == null) {
-            //TODO requestContext may already exist in request; need to check it
             requestContext = new GoRequestContext(httpServletRequest);
         }
         Object json = map.get("json");
 
-        PrintWriter writer = httpServletResponse.getWriter();
-        JsonRenderer.render(json, requestContext, writer);
-        writer.close();
+        try (PrintWriter writer = httpServletResponse.getWriter()) {
+            JsonRenderer.render(json, requestContext, writer);
+        }
     }
 
-    public static Map getSimpleAjaxResult(String messageKey, String message) {
+    public static Map<String, Object> getSimpleAjaxResult(String messageKey, String message) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put(messageKey, message);
         return result;
@@ -64,7 +63,7 @@ public class JsonView extends AbstractView {
         return JsonRenderer.render(json, requestContext);
     }
 
-    public String renderJson(List json) {
+    public String renderJson(List<?> json) {
         return JsonRenderer.render(json, requestContext);
     }
 }

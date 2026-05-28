@@ -33,6 +33,7 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.fail;
 
+@SuppressWarnings("SameParameterValue")
 public class JsonMessageHandler1_0Test {
     public static final String DATE_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
     private JsonMessageHandler1_0 messageHandler;
@@ -40,7 +41,7 @@ public class JsonMessageHandler1_0Test {
     private com.thoughtworks.go.plugin.api.material.packagerepository.PackageConfiguration packageConfiguration;
 
     @BeforeEach
-    public void setUp() throws Exception {
+    public void setUp() {
         messageHandler = new JsonMessageHandler1_0();
         repositoryConfiguration = new RepositoryConfiguration();
         repositoryConfiguration.add(new PackageMaterialProperty("key-one", "value-one"));
@@ -52,12 +53,12 @@ public class JsonMessageHandler1_0Test {
     }
 
     @Test
-    public void shouldBuildRepositoryConfigurationFromResponseBody() throws Exception {
+    public void shouldBuildRepositoryConfigurationFromResponseBody() {
         String responseBody = "{" +
-                "\"key-one\":{}," +
-                "\"key-two\":{\"default-value\":\"two\",\"part-of-identity\":true,\"secure\":true,\"required\":true,\"display-name\":\"display-two\",\"display-order\":\"1\"}," +
-                "\"key-three\":{\"default-value\":\"three\",\"part-of-identity\":false,\"secure\":false,\"required\":false,\"display-name\":\"display-three\",\"display-order\":\"2\"}" +
-                "}";
+            "\"key-one\":{}," +
+            "\"key-two\":{\"default-value\":\"two\",\"part-of-identity\":true,\"secure\":true,\"required\":true,\"display-name\":\"display-two\",\"display-order\":\"1\"}," +
+            "\"key-three\":{\"default-value\":\"three\",\"part-of-identity\":false,\"secure\":false,\"required\":false,\"display-name\":\"display-three\",\"display-order\":\"2\"}" +
+            "}";
 
         RepositoryConfiguration repositoryConfiguration = messageHandler.responseMessageForRepositoryConfiguration(responseBody);
         assertPropertyConfiguration((PackageMaterialProperty) repositoryConfiguration.get("key-one"), "key-one", "", true, true, false, "", 0);
@@ -66,12 +67,12 @@ public class JsonMessageHandler1_0Test {
     }
 
     @Test
-    public void shouldBuildPackageConfigurationFromResponseBody() throws Exception {
+    public void shouldBuildPackageConfigurationFromResponseBody() {
         String responseBody = "{" +
-                "\"key-one\":{}," +
-                "\"key-two\":{\"default-value\":\"two\",\"part-of-identity\":true,\"secure\":true,\"required\":true,\"display-name\":\"display-two\",\"display-order\":\"1\"}," +
-                "\"key-three\":{\"default-value\":\"three\",\"part-of-identity\":false,\"secure\":false,\"required\":false,\"display-name\":\"display-three\",\"display-order\":\"2\"}" +
-                "}";
+            "\"key-one\":{}," +
+            "\"key-two\":{\"default-value\":\"two\",\"part-of-identity\":true,\"secure\":true,\"required\":true,\"display-name\":\"display-two\",\"display-order\":\"1\"}," +
+            "\"key-three\":{\"default-value\":\"three\",\"part-of-identity\":false,\"secure\":false,\"required\":false,\"display-name\":\"display-three\",\"display-order\":\"2\"}" +
+            "}";
 
         com.thoughtworks.go.plugin.api.material.packagerepository.PackageConfiguration packageConfiguration = messageHandler.responseMessageForPackageConfiguration(responseBody);
         assertPropertyConfiguration((PackageMaterialProperty) packageConfiguration.get("key-one"), "key-one", "", true, true, false, "", 0);
@@ -80,93 +81,93 @@ public class JsonMessageHandler1_0Test {
     }
 
     @Test
-    public void shouldBuildRequestBodyForCheckRepositoryConfigurationValidRequest() throws Exception {
+    public void shouldBuildRequestBodyForCheckRepositoryConfigurationValidRequest() {
         String requestMessage = messageHandler.requestMessageForIsRepositoryConfigurationValid(repositoryConfiguration);
         assertThat(requestMessage).isEqualTo("{\"repository-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}}}");
     }
 
     @Test
-    public void shouldBuildValidationResultFromCheckRepositoryConfigurationValidResponse() throws Exception {
+    public void shouldBuildValidationResultFromCheckRepositoryConfigurationValidResponse() {
         String responseBody = "[{\"key\":\"key-one\",\"message\":\"incorrect value\"},{\"message\":\"general error\"}]";
         ValidationResult validationResult = messageHandler.responseMessageForIsRepositoryConfigurationValid(responseBody);
-        assertValidationError(validationResult.getErrors().get(0), "key-one", "incorrect value");
-        assertValidationError(validationResult.getErrors().get(1), "", "general error");
+        assertValidationError(validationResult.getErrors().getFirst(), "key-one", "incorrect value");
+        assertValidationError(validationResult.getErrors().getLast(), "", "general error");
     }
 
     @Test
-    public void shouldBuildSuccessValidationResultFromCheckRepositoryConfigurationValidResponse() throws Exception {
+    public void shouldBuildSuccessValidationResultFromCheckRepositoryConfigurationValidResponse() {
         assertThat(messageHandler.responseMessageForIsRepositoryConfigurationValid("").isSuccessful()).isTrue();
         assertThat(messageHandler.responseMessageForIsRepositoryConfigurationValid(null).isSuccessful()).isTrue();
     }
 
     @Test
-    public void shouldBuildRequestBodyForCheckPackageConfigurationValidRequest() throws Exception {
+    public void shouldBuildRequestBodyForCheckPackageConfigurationValidRequest() {
         String requestMessage = messageHandler.requestMessageForIsPackageConfigurationValid(packageConfiguration, repositoryConfiguration);
         assertThat(requestMessage).isEqualTo("{\"repository-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}},\"package-configuration\":{\"key-three\":{\"value\":\"value-three\"},\"key-four\":{\"value\":\"value-four\"}}}");
     }
 
     @Test
-    public void shouldBuildValidationResultForCheckRepositoryConfigurationValidResponse() throws Exception {
+    public void shouldBuildValidationResultForCheckRepositoryConfigurationValidResponse() {
         String responseBody = "[{\"key\":\"key-one\",\"message\":\"incorrect value\"},{\"message\":\"general error\"}]";
         ValidationResult validationResult = messageHandler.responseMessageForIsPackageConfigurationValid(responseBody);
-        assertValidationError(validationResult.getErrors().get(0), "key-one", "incorrect value");
-        assertValidationError(validationResult.getErrors().get(1), "", "general error");
+        assertValidationError(validationResult.getErrors().getFirst(), "key-one", "incorrect value");
+        assertValidationError(validationResult.getErrors().getLast(), "", "general error");
     }
 
     @Test
-    public void shouldBuildRequestBodyForCheckRepositoryConnectionRequest() throws Exception {
+    public void shouldBuildRequestBodyForCheckRepositoryConnectionRequest() {
         String requestMessage = messageHandler.requestMessageForCheckConnectionToRepository(repositoryConfiguration);
         assertThat(requestMessage).isEqualTo("{\"repository-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}}}");
     }
 
     @Test
-    public void shouldBuildSuccessResultFromCheckRepositoryConnectionResponse() throws Exception {
+    public void shouldBuildSuccessResultFromCheckRepositoryConnectionResponse() {
         String responseBody = "{\"status\":\"success\",messages=[\"message-one\",\"message-two\"]}";
         Result result = messageHandler.responseMessageForCheckConnectionToRepository(responseBody);
         assertSuccessResult(result, List.of("message-one", "message-two"));
     }
 
     @Test
-    public void shouldBuildFailureResultFromCheckRepositoryConnectionResponse() throws Exception {
+    public void shouldBuildFailureResultFromCheckRepositoryConnectionResponse() {
         String responseBody = "{\"status\":\"failure\",messages=[\"message-one\",\"message-two\"]}";
         Result result = messageHandler.responseMessageForCheckConnectionToRepository(responseBody);
         assertFailureResult(result, List.of("message-one", "message-two"));
     }
 
     @Test
-    public void shouldHandleNullMessagesForCheckRepositoryConnectionResponse() throws Exception {
+    public void shouldHandleNullMessagesForCheckRepositoryConnectionResponse() {
         assertSuccessResult(messageHandler.responseMessageForCheckConnectionToRepository("{\"status\":\"success\"}"), new ArrayList<>());
         assertFailureResult(messageHandler.responseMessageForCheckConnectionToRepository("{\"status\":\"failure\"}"), new ArrayList<>());
     }
 
     @Test
-    public void shouldBuildRequestBodyForCheckPackageConnectionRequest() throws Exception {
+    public void shouldBuildRequestBodyForCheckPackageConnectionRequest() {
         String requestMessage = messageHandler.requestMessageForCheckConnectionToPackage(packageConfiguration, repositoryConfiguration);
         assertThat(requestMessage).isEqualTo("{\"repository-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}},\"package-configuration\":{\"key-three\":{\"value\":\"value-three\"},\"key-four\":{\"value\":\"value-four\"}}}");
     }
 
     @Test
-    public void shouldBuildSuccessResultFromCheckPackageConnectionResponse() throws Exception {
+    public void shouldBuildSuccessResultFromCheckPackageConnectionResponse() {
         String responseBody = "{\"status\":\"success\",messages=[\"message-one\",\"message-two\"]}";
         Result result = messageHandler.responseMessageForCheckConnectionToPackage(responseBody);
         assertSuccessResult(result, List.of("message-one", "message-two"));
     }
 
     @Test
-    public void shouldBuildFailureResultFromCheckPackageConnectionResponse() throws Exception {
+    public void shouldBuildFailureResultFromCheckPackageConnectionResponse() {
         String responseBody = "{\"status\":\"failure\",messages=[\"message-one\",\"message-two\"]}";
         Result result = messageHandler.responseMessageForCheckConnectionToPackage(responseBody);
         assertFailureResult(result, List.of("message-one", "message-two"));
     }
 
     @Test
-    public void shouldHandleNullMessagesForCheckPackageConnectionResponse() throws Exception {
+    public void shouldHandleNullMessagesForCheckPackageConnectionResponse() {
         assertSuccessResult(messageHandler.responseMessageForCheckConnectionToPackage("{\"status\":\"success\"}"), new ArrayList<>());
         assertFailureResult(messageHandler.responseMessageForCheckConnectionToPackage("{\"status\":\"failure\"}"), new ArrayList<>());
     }
 
     @Test
-    public void shouldBuildRequestBodyForLatestRevisionRequest() throws Exception {
+    public void shouldBuildRequestBodyForLatestRevisionRequest() {
         String requestBody = messageHandler.requestMessageForLatestRevision(packageConfiguration, repositoryConfiguration);
         assertThat(requestBody).isEqualTo("{\"repository-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}},\"package-configuration\":{\"key-three\":{\"value\":\"value-three\"},\"key-four\":{\"value\":\"value-four\"}}}");
     }
@@ -174,13 +175,13 @@ public class JsonMessageHandler1_0Test {
     @Test
     public void shouldBuildPackageRevisionFromLatestRevisionResponse() throws Exception {
         String responseBody = "{\"revision\":\"abc.rpm\",\"timestamp\":\"2011-07-14T19:43:37.100Z\",\"user\":\"some-user\",\"revisionComment\":\"comment\"," +
-                "\"trackbackUrl\":\"http:\\\\localhost:9999\",\"data\":{\"dataKeyOne\":\"data-value-one\",\"dataKeyTwo\":\"data-value-two\"}}";
+            "\"trackbackUrl\":\"http:\\\\localhost:9999\",\"data\":{\"dataKeyOne\":\"data-value-one\",\"dataKeyTwo\":\"data-value-two\"}}";
         PackageRevision packageRevision = messageHandler.responseMessageForLatestRevision(responseBody);
         assertPackageRevision(packageRevision, "abc.rpm", "some-user", "2011-07-14T19:43:37.100Z", "comment", "http:\\localhost:9999");
     }
 
     @Test
-    public void shouldThrowExceptionWhenAttemptingToGetLatestRevisionFromEmptyResponse(){
+    public void shouldThrowExceptionWhenAttemptingToGetLatestRevisionFromEmptyResponse() {
         assertThat(getErrorMessageFromLatestRevision("")).isEqualTo("Empty response body");
         assertThat(getErrorMessageFromLatestRevision("{}")).isEqualTo("Empty response body");
         assertThat(getErrorMessageFromLatestRevision(null)).isEqualTo("Empty response body");
@@ -189,27 +190,27 @@ public class JsonMessageHandler1_0Test {
     @Test
     public void shouldBuildRequestBodyForLatestRevisionSinceRequest() throws Exception {
         Date timestamp = new SimpleDateFormat(DATE_FORMAT).parse("2011-07-13T19:43:37.100Z");
-        Map data = new LinkedHashMap();
+        Map<String, String> data = new LinkedHashMap<>();
         data.put("dataKeyOne", "data-value-one");
         data.put("dataKeyTwo", "data-value-two");
         PackageRevision previouslyKnownRevision = new PackageRevision("abc.rpm", timestamp, "someuser", "comment", null, data);
         String requestBody = messageHandler.requestMessageForLatestRevisionSince(packageConfiguration, repositoryConfiguration, previouslyKnownRevision);
         String expectedValue = "{\"repository-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}}," +
-                "\"package-configuration\":{\"key-three\":{\"value\":\"value-three\"},\"key-four\":{\"value\":\"value-four\"}}," +
-                "\"previous-revision\":{\"revision\":\"abc.rpm\",\"timestamp\":\"2011-07-13T19:43:37.100Z\",\"data\":{\"dataKeyOne\":\"data-value-one\",\"dataKeyTwo\":\"data-value-two\"}}}";
+            "\"package-configuration\":{\"key-three\":{\"value\":\"value-three\"},\"key-four\":{\"value\":\"value-four\"}}," +
+            "\"previous-revision\":{\"revision\":\"abc.rpm\",\"timestamp\":\"2011-07-13T19:43:37.100Z\",\"data\":{\"dataKeyOne\":\"data-value-one\",\"dataKeyTwo\":\"data-value-two\"}}}";
         assertThat(requestBody).isEqualTo(expectedValue);
     }
 
     @Test
     public void shouldBuildPackageRevisionFromLatestRevisionSinceResponse() throws Exception {
         String responseBody = "{\"revision\":\"abc.rpm\",\"timestamp\":\"2011-07-14T19:43:37.100Z\",\"user\":\"some-user\",\"revisionComment\":\"comment\"," +
-                "\"trackbackUrl\":\"http:\\\\localhost:9999\",\"data\":{\"dataKeyOne\":\"data-value-one\",\"dataKeyTwo\":\"data-value-two\"}}";
+            "\"trackbackUrl\":\"http:\\\\localhost:9999\",\"data\":{\"dataKeyOne\":\"data-value-one\",\"dataKeyTwo\":\"data-value-two\"}}";
         PackageRevision packageRevision = messageHandler.responseMessageForLatestRevisionSince(responseBody);
         assertPackageRevision(packageRevision, "abc.rpm", "some-user", "2011-07-14T19:43:37.100Z", "comment", "http:\\localhost:9999");
     }
 
     @Test
-    public void shouldBuildNullPackageRevisionFromLatestRevisionSinceWhenEmptyResponse() throws Exception {
+    public void shouldBuildNullPackageRevisionFromLatestRevisionSinceWhenEmptyResponse() {
         assertThat(messageHandler.responseMessageForLatestRevisionSince("")).isNull();
         assertThat(messageHandler.responseMessageForLatestRevisionSince(null)).isNull();
         assertThat(messageHandler.responseMessageForLatestRevisionSince("{}")).isNull();
@@ -349,11 +350,12 @@ public class JsonMessageHandler1_0Test {
     }
 
     private String getErrorMessageFromLatestRevision(String responseBody) {
-        try{
+        try {
             messageHandler.responseMessageForLatestRevision(responseBody);
             fail("Should throw exception");
-        } catch( RuntimeException e){
+        } catch (RuntimeException e) {
             return e.getMessage();
-        } return null;
+        }
+        return null;
     }
 }

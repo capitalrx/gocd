@@ -32,6 +32,8 @@ import com.thoughtworks.go.server.materials.*;
 import com.thoughtworks.go.server.perf.SchedulingPerformanceLogger;
 import com.thoughtworks.go.server.persistence.MaterialRepository;
 import com.thoughtworks.go.server.service.*;
+import com.thoughtworks.go.server.service.dd.NoCompatibleUpstreamRevisionsException;
+import com.thoughtworks.go.server.service.dd.NoModificationsPresentForDependentMaterialException;
 import com.thoughtworks.go.server.service.result.OperationResult;
 import com.thoughtworks.go.server.service.result.ServerHealthStateOperationResult;
 import com.thoughtworks.go.serverhealth.HealthStateScope;
@@ -45,6 +47,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
@@ -54,21 +57,21 @@ import static java.lang.String.format;
 public class BuildCauseProducerService {
     private static final Logger LOGGER = LoggerFactory.getLogger(BuildCauseProducerService.class);
 
-    private SchedulingCheckerService schedulingChecker;
-    private ServerHealthService serverHealthService;
-    private PipelineScheduleQueue pipelineScheduleQueue;
-    private GoConfigService goConfigService;
-    private MaterialChecker materialChecker;
-    private MaterialUpdateStatusNotifier materialUpdateStatusNotifier;
+    private final SchedulingCheckerService schedulingChecker;
+    private final ServerHealthService serverHealthService;
+    private final PipelineScheduleQueue pipelineScheduleQueue;
+    private final GoConfigService goConfigService;
+    private final MaterialChecker materialChecker;
+    private final MaterialUpdateStatusNotifier materialUpdateStatusNotifier;
     private final MaterialUpdateService materialUpdateService;
     private final SpecificMaterialRevisionFactory specificMaterialRevisionFactory;
     private final PipelineService pipelineService;
 
-    private TriggerMonitor triggerMonitor;
+    private final TriggerMonitor triggerMonitor;
     private final SystemEnvironment systemEnvironment;
     private final MaterialConfigConverter materialConfigConverter;
     private final MaterialExpansionService materialExpansionService;
-    private SchedulingPerformanceLogger schedulingPerformanceLogger;
+    private final SchedulingPerformanceLogger schedulingPerformanceLogger;
 
     @Autowired
     public BuildCauseProducerService(
@@ -143,8 +146,8 @@ public class BuildCauseProducerService {
     }
 
     ServerHealthState newProduceBuildCause(PipelineConfig pipelineConfig, BuildType buildType, OperationResult result, long trackingId) {
-        final HashMap<String, String> stringStringHashMap = new HashMap<>();
-        final HashMap<String, String> stringStringHashMap1 = new HashMap<>();
+        final Map<String, String> stringStringHashMap = new HashMap<>();
+        final Map<String, String> stringStringHashMap1 = new HashMap<>();
         return newProduceBuildCause(pipelineConfig, buildType, new ScheduleOptions(stringStringHashMap, stringStringHashMap1, new HashMap<>()), result, trackingId);
     }
 
@@ -172,7 +175,7 @@ public class BuildCauseProducerService {
                     buildCause = buildType.onModifications(revisions, materialConfigurationChanged, null);
                     if (buildCause != null) {
                         if (!buildCause.materialsMatch(expandedMaterialConfigs)) {
-                            LOGGER.warn("Error while scheduling pipeline: {}. Possible Reasons: (1) Upstream pipelines have not been built yet. (2) Materials do not match between configuration and build-cause.", pipelineName);
+                            LOGGER.debug("Error while scheduling pipeline: {}. Possible Reasons: (1) Upstream pipelines have not been built yet. (2) Materials do not match between configuration and build-cause.", pipelineName);
                             return ServerHealthState.success(HealthStateType.general(HealthStateScope.forPipeline(pipelineName)));
                         }
                     }
@@ -183,12 +186,12 @@ public class BuildCauseProducerService {
                 if (!latestRevisions.isMissingModifications()) {
                     MaterialRevisions original = previousBuild.getMaterialRevisions();
                     MaterialRevisions revisions = materialChecker.findRevisionsSince(peggedRevisions, expandedMaterials, original, latestRevisions);
-                    if (!revisions.hasChangedSince(original) || (buildType.shouldCheckWhetherOlderRunsHaveRunWithLatestMaterials() && materialChecker.hasPipelineEverRunWith(pipelineName, latestRevisions))) {
+                    if (!revisions.hasChangedSince(original) || buildType.shouldCheckWhetherOlderRunsHaveRunWithLatestMaterials() && materialChecker.hasPipelineEverRunWith(pipelineName, latestRevisions)) {
                         LOGGER.debug("Repository for [{}] not modified", pipelineName);
                         buildCause = buildType.onEmptyModifications(pipelineConfig, latestRevisions);
                     } else {
                         LOGGER.debug("Repository for [{}] modified; scheduling...", pipelineName);
-                        buildCause = buildType.onModifications(revisions, materialConfigurationChanged, original);
+                        buildCause = buildType.onModifications(revisions, false, original);
                     }
                 }
             }
@@ -213,7 +216,7 @@ public class BuildCauseProducerService {
             LOGGER.debug(message, ncure);
             return showError(pipelineName, message, ncure.getMessage());
         } catch (NoModificationsPresentForDependentMaterialException e) {
-            LOGGER.error(e.getMessage(), e);
+            LOGGER.info(e.getMessage(), e);
             return ServerHealthState.success(HealthStateType.general(HealthStateScope.forPipeline(pipelineName)));
         } catch (Exception e) {
             String message = "Error while scheduling pipeline: " + pipelineName;
@@ -237,8 +240,9 @@ public class BuildCauseProducerService {
 
     private boolean isGoodReasonToSchedule(PipelineConfig pipelineConfig, BuildCause buildCause, BuildType buildType,
                                            boolean materialConfigurationChanged) {
-        if (buildCause == null)
+        if (buildCause == null) {
             return false;
+        }
 
         boolean validCause = buildType.isValidBuildCause(pipelineConfig, buildCause);
 
@@ -285,9 +289,10 @@ public class BuildCauseProducerService {
         private PipelineConfig pipelineConfig;
         private final BuildType buildType;
         private final ConcurrentMap<String, Material> pendingMaterials;
+        private final ScheduleOptions scheduleOptions;
+
         private Material configMaterial;
         private boolean failed;
-        private ScheduleOptions scheduleOptions;
 
         private WaitForPipelineMaterialUpdate(CaseInsensitiveString pipelineName, BuildType buildType, ScheduleOptions scheduleOptions) {
             this.pipelineConfig = goConfigService.pipelineConfigNamed(pipelineName);

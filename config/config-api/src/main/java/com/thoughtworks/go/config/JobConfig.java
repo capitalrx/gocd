@@ -22,15 +22,16 @@ import com.thoughtworks.go.domain.NullTask;
 import com.thoughtworks.go.domain.Task;
 import com.thoughtworks.go.service.TaskFactory;
 import com.thoughtworks.go.util.XmlUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.TestOnly;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
+import static org.apache.commons.lang3.StringUtils.isEmpty;
 
 /**
  * Understands configuratin for a job
@@ -62,7 +63,7 @@ public class JobConfig implements Validatable, ParamsAttributeAware, Environment
     @ConfigAttribute(value = "elasticProfileId", optional = true, allowNull = true)
     private String elasticProfileId;
 
-    private ConfigErrors errors = new ConfigErrors();
+    private final ConfigErrors errors = new ConfigErrors();
     public static final String NAME = "name";
     public static final String TASKS = "tasks";
     public static final String RESOURCES = "resources";
@@ -130,24 +131,25 @@ public class JobConfig implements Validatable, ParamsAttributeAware, Environment
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
 
         JobConfig jobConfig = (JobConfig) o;
 
-        if (runOnAllAgents != jobConfig.runOnAllAgents) return false;
-        if (jobName != null ? !jobName.equals(jobConfig.jobName) : jobConfig.jobName != null) return false;
-        if (variables != null ? !variables.equals(jobConfig.variables) : jobConfig.variables != null) return false;
-        if (tasks != null ? !tasks.equals(jobConfig.tasks) : jobConfig.tasks != null) return false;
-        if (tabs != null ? !tabs.equals(jobConfig.tabs) : jobConfig.tabs != null) return false;
-        if (resourceConfigs != null ? !resourceConfigs.equals(jobConfig.resourceConfigs) : jobConfig.resourceConfigs != null)
-            return false;
-        if (artifactTypeConfigs != null ? !artifactTypeConfigs.equals(jobConfig.artifactTypeConfigs) : jobConfig.artifactTypeConfigs != null)
-            return false;
-        if (runInstanceCount != null ? !runInstanceCount.equals(jobConfig.runInstanceCount) : jobConfig.runInstanceCount != null)
-            return false;
-        if (timeout != null ? !timeout.equals(jobConfig.timeout) : jobConfig.timeout != null) return false;
-        return elasticProfileId != null ? elasticProfileId.equals(jobConfig.elasticProfileId) : jobConfig.elasticProfileId == null;
+        return runOnAllAgents == jobConfig.runOnAllAgents &&
+            Objects.equals(jobName, jobConfig.jobName) &&
+            Objects.equals(variables, jobConfig.variables) &&
+            Objects.equals(tasks, jobConfig.tasks) &&
+            Objects.equals(tabs, jobConfig.tabs) &&
+            Objects.equals(resourceConfigs, jobConfig.resourceConfigs) &&
+            Objects.equals(artifactTypeConfigs, jobConfig.artifactTypeConfigs) &&
+            Objects.equals(runInstanceCount, jobConfig.runInstanceCount) &&
+            Objects.equals(timeout, jobConfig.timeout) &&
+            Objects.equals(elasticProfileId, jobConfig.elasticProfileId);
 
     }
 
@@ -242,14 +244,14 @@ public class JobConfig implements Validatable, ParamsAttributeAware, Environment
         if (isBlank(runInstanceCount)) {
             throw new RuntimeException("This job config is a single instance type job.");
         }
-        return Integer.valueOf(runInstanceCount);
+        return Integer.parseInt(runInstanceCount);
     }
 
     public String getRunInstanceCount() {
         return runInstanceCount;
     }
 
-    public void setRunInstanceCount(Integer runInstanceCount) {
+    public void setRunInstanceCount(int runInstanceCount) {
         setRunInstanceCount(Integer.toString(runInstanceCount));
     }
 
@@ -278,11 +280,11 @@ public class JobConfig implements Validatable, ParamsAttributeAware, Environment
     @Override
     public String toString() {
         return "JobConfig{" +
-                "jobName='" + jobName + '\'' +
-                ", resources=" + resourceConfigs +
-                ", runOnAllAgents=" + runOnAllAgents +
-                ", runInstanceCount=" + runInstanceCount +
-                '}';
+            "jobName='" + jobName + '\'' +
+            ", resources=" + resourceConfigs +
+            ", runOnAllAgents=" + runOnAllAgents +
+            ", runInstanceCount=" + runInstanceCount +
+            '}';
     }
 
     @TestOnly
@@ -308,15 +310,6 @@ public class JobConfig implements Validatable, ParamsAttributeAware, Environment
 
     public boolean hasVariable(String variableName) {
         return variables.hasVariable(variableName);
-    }
-
-    public boolean hasTests() {
-        for (ArtifactTypeConfig artifactTypeConfig : artifactTypeConfigs) {
-            if (artifactTypeConfig.getArtifactType().isTest()) {
-                return true;
-            }
-        }
-        return false;
     }
 
     public boolean validateTree(ValidationContext validationContext) {
@@ -359,9 +352,9 @@ public class JobConfig implements Validatable, ParamsAttributeAware, Environment
         if (isBlank(CaseInsensitiveString.str(jobName))) {
             errors.add(NAME, "Name is a required field");
         } else {
-            if ((CaseInsensitiveString.str(jobName).length() > 255 || XmlUtils.doesNotMatchUsingXsdRegex(JOB_NAME_PATTERN_REGEX, CaseInsensitiveString.str(jobName)))) {
+            if (CaseInsensitiveString.str(jobName).length() > 255 || XmlUtils.doesNotMatchUsingXsdRegex(JOB_NAME_PATTERN_REGEX, CaseInsensitiveString.str(jobName))) {
                 String message = String.format("Invalid job name '%s'. This must be alphanumeric and may contain underscores and periods. The maximum allowed length is %d characters.", jobName,
-                        NameTypeValidator.MAX_LENGTH);
+                    NameTypeValidator.MAX_LENGTH);
                 errors.add(NAME, message);
             }
             if (RunOnAllAgentsJobTypeConfig.hasMarker(CaseInsensitiveString.str(jobName))) {
@@ -410,7 +403,7 @@ public class JobConfig implements Validatable, ParamsAttributeAware, Environment
             errors().add(ELASTIC_PROFILE_ID, "Must not be a blank string");
         }
         for (ResourceConfig resourceConfig : resourceConfigs) {
-            if (StringUtils.isEmpty(resourceConfig.getName())) {
+            if (isEmpty(resourceConfig.getName())) {
                 CaseInsensitiveString pipelineName = validationContext.getPipeline().name();
                 CaseInsensitiveString stageName = validationContext.getStage().name();
                 String message = String.format("Empty resource name in job \"%s\" of stage \"%s\" of pipeline \"%s\". If a template is used, please ensure that the resource parameters are defined for this pipeline.", jobName, stageName, pipelineName);
@@ -420,7 +413,7 @@ public class JobConfig implements Validatable, ParamsAttributeAware, Environment
         if (isRunOnAllAgents() && !isBlank(elasticProfileId)) {
             errors.add(RUN_TYPE, "Job cannot be set to 'run on all agents' when assigned to an elastic agent");
         }
-        if(tasks.size() == 0) {
+        if (tasks.isEmpty()) {
             errors.add(TASKS, String.format("Job '%s' must have at least one task.", jobName));
         }
     }
@@ -436,7 +429,7 @@ public class JobConfig implements Validatable, ParamsAttributeAware, Environment
     }
 
     public void setConfigAttributes(Object attributes, TaskFactory taskFactory) {
-        Map attributesMap = (Map) attributes;
+        @SuppressWarnings("unchecked") Map<String, ?> attributesMap = (Map<String, ?>) attributes;
         if (attributesMap.containsKey(NAME)) {
             String nameString = (String) attributesMap.get(NAME);
             jobName = nameString == null ? null : new CaseInsensitiveString(nameString);
@@ -465,7 +458,7 @@ public class JobConfig implements Validatable, ParamsAttributeAware, Environment
         setJobRunTypeAttribute(attributesMap);
     }
 
-    private void setTimeoutAttribute(Map attributesMap) {
+    private void setTimeoutAttribute(Map<String, ?> attributesMap) {
         if (attributesMap.containsKey("timeoutType")) {
             String timeoutType = (String) attributesMap.get("timeoutType");
             if (DEFAULT_TIMEOUT.equals(timeoutType)) {
@@ -485,7 +478,7 @@ public class JobConfig implements Validatable, ParamsAttributeAware, Environment
         }
     }
 
-    private void setJobRunTypeAttribute(Map attributesMap) {
+    private void setJobRunTypeAttribute(Map<String, ?> attributesMap) {
         if (attributesMap.containsKey(RUN_TYPE)) {
             this.runOnAllAgents = false;
             this.runInstanceCount = null;
@@ -505,7 +498,9 @@ public class JobConfig implements Validatable, ParamsAttributeAware, Environment
     }
 
     public void validateNameUniqueness(Map<String, JobConfig> visitedConfigs) {
-        if (isBlank(CaseInsensitiveString.str(name()))) return;
+        if (isBlank(CaseInsensitiveString.str(name()))) {
+            return;
+        }
 
         String currentJob = name().toLower();
         if (visitedConfigs.containsKey(CaseInsensitiveString.str(name())) || visitedConfigs.containsKey(currentJob)) {
@@ -539,10 +534,12 @@ public class JobConfig implements Validatable, ParamsAttributeAware, Environment
     }
 
     public String getRunType() {
-        if (isRunOnAllAgents())
+        if (isRunOnAllAgents()) {
             return RUN_ON_ALL_AGENTS;
-        if (isRunMultipleInstanceType())
+        }
+        if (isRunMultipleInstanceType()) {
             return RUN_MULTIPLE_INSTANCE;
+        }
         return RUN_SINGLE_INSTANCE;
     }
 

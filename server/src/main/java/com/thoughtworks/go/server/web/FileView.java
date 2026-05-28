@@ -16,8 +16,6 @@
 package com.thoughtworks.go.server.web;
 
 import com.thoughtworks.go.util.ZipUtil;
-import org.apache.commons.io.IOUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -33,6 +31,8 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.Map;
 import java.util.zip.Deflater;
+
+import static org.apache.commons.lang3.StringUtils.isEmpty;
 
 @Component
 public class FileView implements View, ServletContextAware {
@@ -56,7 +56,7 @@ public class FileView implements View, ServletContextAware {
         return "application/octet-stream";
     }
 
-    private void handleFile(File file, boolean needToZip, HttpServletResponse response) throws Exception {
+    private void handleFile(File file, boolean needToZip, HttpServletResponse response) throws IOException {
         String filename = file.getName();
         seContentType(needToZip, response, filename);
         setHeaders(response, filename);
@@ -70,7 +70,7 @@ public class FileView implements View, ServletContextAware {
             new ZipUtil().zip(file, out, Deflater.NO_COMPRESSION);
         } else {
             try (FileInputStream input = new FileInputStream(file)) {
-                IOUtils.copy(input, out, 32 * 1024);
+                input.transferTo(out);
             }
         }
         out.flush();
@@ -98,27 +98,27 @@ public class FileView implements View, ServletContextAware {
         }
 
         String mimeType = this.getServletContext().getMimeType(filename);
-        if (StringUtils.isEmpty(mimeType)) {
+        if (isEmpty(mimeType)) {
             mimeType = "application/octet-stream";
         }
         return mimeType;
     }
 
     @Override
-    public void render(Map map, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) throws Exception {
+    public void render(Map<String, ?> map, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) throws IOException {
         File file = (File) map.get("targetFile");
         boolean needToZip = map.containsKey(NEED_TO_ZIP);
         handleFileWithLogging(httpServletResponse, file, needToZip);
     }
 
-    private void handleFileWithLogging(HttpServletResponse httpServletResponse, File file, boolean needToZip) throws Exception {
+    private void handleFileWithLogging(HttpServletResponse httpServletResponse, File file, boolean needToZip) throws IOException {
         LOGGER.info("[Artifact Download] About to download: {}. ShouldZip? = {}", file.getAbsolutePath(), needToZip);
         long before = System.currentTimeMillis();
 
         handleFile(file, needToZip, httpServletResponse);
 
         long timeTaken = System.currentTimeMillis() - before;
-        LOGGER.info("[Artifact Download] Finished downloading: {}. ShouldZip? = {}. The time taken is: {}ms", file.getAbsolutePath(), needToZip, timeTaken);
+        LOGGER.info("[Artifact Download] Finished downloading: {}. ShouldZip? = {}. The time taken is: {} ms", file.getAbsolutePath(), needToZip, timeTaken);
     }
 
 }

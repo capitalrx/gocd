@@ -29,7 +29,7 @@ import java.util.List;
 
 import static com.thoughtworks.go.plugin.api.config.Property.PART_OF_IDENTITY;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.fail;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PackageRepositoriesTest {
 
@@ -41,22 +41,22 @@ class PackageRepositoriesTest {
     }
 
     @Test
-    void shouldFindRepositoryGivenTheRepoId() throws Exception {
+    void shouldFindRepositoryGivenTheRepoId() {
         PackageRepository packageRepository1 = PackageRepositoryMother.create("repo-id1", "repo1", "plugin-id", "1.0", null);
         PackageRepository packageRepository2 = PackageRepositoryMother.create("repo-id2", "repo2", "plugin-id", "1.0", null);
 
         PackageRepositories packageRepositories = new PackageRepositories(packageRepository1, packageRepository2);
-        assertThat(packageRepositories.find("repo-id2")).isEqualTo(packageRepository2);
+        assertThat(packageRepositories.findByRepoId("repo-id2")).isEqualTo(packageRepository2);
     }
 
     @Test
-    void shouldReturnNullIfNoMatchingRepoFound() throws Exception {
+    void shouldReturnNullIfNoMatchingRepoFound() {
         PackageRepositories packageRepositories = new PackageRepositories();
-        assertThat(packageRepositories.find("not-found")).isNull();
+        assertThat(packageRepositories.findByRepoId("not-found")).isNull();
     }
 
     @Test
-    void shouldGetPackageRepositoryForGivenPackageId() throws Exception {
+    void shouldGetPackageRepositoryForGivenPackageId() {
         PackageRepository repo1 = PackageRepositoryMother.create("repo-id1", "repo1", "plugin-id", "1.0", null);
         PackageDefinition packageDefinitionOne = PackageDefinitionMother.create("pid1", repo1);
         PackageDefinition packageDefinitionTwo = PackageDefinitionMother.create("pid2", repo1);
@@ -70,30 +70,17 @@ class PackageRepositoriesTest {
 
         PackageRepositories packageRepositories = new PackageRepositories(repo1, repo2);
 
-        assertThat(packageRepositories.findPackageRepositoryHaving("pid3")).isEqualTo(repo2);
-        assertThat(packageRepositories.findPackageRepositoryWithPackageIdOrBomb("pid3")).isEqualTo(repo2);
+        assertThat(packageRepositories.findByPackageId("pid3")).isEqualTo(repo2);
     }
 
     @Test
-    void shouldReturnNullWhenRepositoryForGivenPackageNotFound() throws Exception {
+    void shouldReturnNullWhenRepositoryForGivenPackageNotFound() {
         PackageRepositories packageRepositories = new PackageRepositories();
-        assertThat(packageRepositories.findPackageRepositoryHaving("invalid")).isNull();
+        assertThat(packageRepositories.findByPackageId("invalid")).isNull();
     }
 
     @Test
-    void shouldThrowExceptionWhenRepositoryForGivenPackageNotFound() throws Exception {
-        PackageRepositories packageRepositories = new PackageRepositories();
-
-        try {
-            packageRepositories.findPackageRepositoryWithPackageIdOrBomb("invalid");
-            fail("should have thrown exception for not finding package repository");
-        } catch (RuntimeException e) {
-            assertThat(e.getMessage()).isEqualTo("Could not find repository for given package id:[invalid]");
-        }
-    }
-
-    @Test
-    void shouldFindPackageRepositoryById() throws Exception {
+    void shouldFindPackageRepositoryById() {
         PackageRepositories packageRepositories = new PackageRepositories();
         packageRepositories.add(PackageRepositoryMother.create("repo1"));
         PackageRepository repo2 = PackageRepositoryMother.create("repo2");
@@ -104,14 +91,10 @@ class PackageRepositoriesTest {
     }
 
     @Test
-    void shouldReturnNullExceptionWhenRepoIdIsNotFound() throws Exception {
-        PackageRepositories packageRepositories = new PackageRepositories();
-        try {
-            packageRepositories.removePackageRepository("repo1");
-            fail("This should have thrown an exception");
-        } catch (Exception e) {
-            assertThat(e.getMessage()).isEqualTo(String.format("Could not find repository with id '%s'", "repo1"));
-        }
+    void shouldThrowExceptionWhenRepoIdIsNotFound() {
+        assertThatThrownBy(() -> new PackageRepositories().removePackageRepository("repo1"))
+            .isInstanceOf(RuntimeException.class)
+            .hasMessage("Could not find repository with id: repo1");
     }
 
     @Test
@@ -169,7 +152,7 @@ class PackageRepositoriesTest {
     }
 
     @Test
-    void shouldGetPackageDefinitionForGivenPackageId() throws Exception {
+    void shouldGetPackageDefinitionForGivenPackageId() {
         PackageRepository repo1 = PackageRepositoryMother.create("repo-id1", "repo1", "plugin-id", "1.0", null);
         PackageDefinition packageDefinitionOne = PackageDefinitionMother.create("pid1", repo1);
         PackageDefinition packageDefinitionTwo = PackageDefinitionMother.create("pid2", repo1);
@@ -180,19 +163,18 @@ class PackageRepositoriesTest {
         PackageDefinition packageDefinitionFour = PackageDefinitionMother.create("pid4", repo2);
         repo2.getPackages().addAll(List.of(packageDefinitionThree, packageDefinitionFour));
 
-
         PackageRepositories packageRepositories = new PackageRepositories(repo1, repo2);
-        assertThat(packageRepositories.findPackageDefinitionWith("pid3")).isEqualTo(packageDefinitionThree);
-        assertThat(packageRepositories.findPackageDefinitionWith("pid5")).isNull();
+        assertThat(packageRepositories.findDefinitionByPackageId("pid3")).isEqualTo(packageDefinitionThree);
+        assertThat(packageRepositories.findDefinitionByPackageId("pid5")).isNull();
     }
 
     @BeforeEach
-    void setup() throws Exception {
+    void setup() {
         RepositoryMetadataStoreHelper.clear();
     }
 
     @AfterEach
-    void tearDown() throws Exception {
+    void tearDown() {
         RepositoryMetadataStoreHelper.clear();
     }
 }

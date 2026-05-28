@@ -15,17 +15,17 @@
  */
 package com.thoughtworks.go.domain;
 
-import com.thoughtworks.go.util.GoConstants;
+import com.thoughtworks.go.config.GoConfigSchema;
 import com.thoughtworks.go.util.TimeProvider;
 import org.apache.commons.lang3.ArrayUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
-import java.util.List;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.apache.commons.lang3.StringUtils.isBlank;
@@ -41,7 +41,7 @@ public class GoConfigRevision {
         user, timestamp, schema_version, go_edition, go_version, md5;
 
         public String represent(String value) {
-            return toString() + ":" + value;
+            return this + ":" + value;
         }
 
         private int offset() {
@@ -49,11 +49,9 @@ public class GoConfigRevision {
         }
 
         private static String string(String value, String delimiter) {
-            List<String> parts = new ArrayList<>(0);
-            for (Fragment fragment : values()) {
-                parts.add(fragment.represent(value));
-            }
-            return StringUtils.join(parts, delimiter);
+            return Arrays.stream(values())
+                .map(f -> f.represent(value))
+                .collect(Collectors.joining(delimiter));
         }
 
         private String unesc(String escapedValue) {
@@ -61,7 +59,7 @@ public class GoConfigRevision {
         }
 
         private String getMatch(Matcher matcher) {
-            return unesc(matcher.group(offset()*GROUPS_IN_VALUE_MATCHER + 1));
+            return unesc(matcher.group(offset() * GROUPS_IN_VALUE_MATCHER + 1));
         }
     }
 
@@ -76,7 +74,7 @@ public class GoConfigRevision {
     private byte[] configXmlBytes;
     private Date time;
     private int schemaVersion;
-	private String commitSHA;
+    private String commitSHA;
 
     public GoConfigRevision(String configXml, String md5, String username, String goVersion, TimeProvider provider) {
         this(configXml);
@@ -84,8 +82,8 @@ public class GoConfigRevision {
         this.username = username;
         this.goVersion = goVersion;
         this.goEdition = "OpenSource";
-        this.time = provider.currentTime();
-        this.schemaVersion = GoConstants.CONFIG_SCHEMA_VERSION;
+        this.time = provider.currentUtilDate();
+        this.schemaVersion = GoConfigSchema.VERSION;
     }
 
     public GoConfigRevision(byte[] configXml, String comment) {
@@ -165,15 +163,15 @@ public class GoConfigRevision {
         return schemaVersion;
     }
 
-	public String getCommitSHA() {
-		return commitSHA;
-	}
+    public String getCommitSHA() {
+        return commitSHA;
+    }
 
-	public void setCommitSHA(String commitSHA) {
-		this.commitSHA = commitSHA;
-	}
+    public void setCommitSHA(String commitSHA) {
+        this.commitSHA = commitSHA;
+    }
 
-	@Override
+    @Override
     public boolean equals(Object o) {
         if (this == o) {
             return true;
@@ -184,11 +182,7 @@ public class GoConfigRevision {
 
         GoConfigRevision that = (GoConfigRevision) o;
 
-        if (md5 != null ? !md5.equals(that.md5) : that.md5 != null) {
-            return false;
-        }
-
-        return true;
+        return Objects.equals(md5, that.md5);
     }
 
     @Override
@@ -196,15 +190,16 @@ public class GoConfigRevision {
         return md5 != null ? md5.hashCode() : 0;
     }
 
-    @Override public String toString() {
-        return new ToStringBuilder(this).
-                append("time", time).
-                append("md5", md5).
-                append("username", username).
-                append("goVersion", goVersion).
-                append("goEdition", goEdition).
-                append("xml", xml).
-                append("schemaVersion", schemaVersion).
-                toString();
+    @Override
+    public String toString() {
+        return new ToStringBuilder(this)
+            .append("time", time)
+            .append("md5", md5)
+            .append("username", username)
+            .append("goVersion", goVersion)
+            .append("goEdition", goEdition)
+            .append("xml", xml)
+            .append("schemaVersion", schemaVersion)
+            .toString();
     }
 }

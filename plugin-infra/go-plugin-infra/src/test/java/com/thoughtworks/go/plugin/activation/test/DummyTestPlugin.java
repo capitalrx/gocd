@@ -34,7 +34,7 @@ public class DummyTestPlugin implements GoPlugin {
 
     @Override
     public GoPluginApiResponse handle(GoPluginApiRequest requestMessage) throws UnhandledRequestTypeException {
-        throw new UnsupportedOperationException();
+        throw new UnhandledRequestTypeException("Dummy");
     }
 
     @Override

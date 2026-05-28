@@ -54,7 +54,7 @@ public class SvnCommandTest {
     private String svnRepositoryUrl;
     private File checkoutFolder;
     private SvnCommand subversion;
-    private ProcessOutputStreamConsumer outputStreamConsumer;
+    private ProcessOutputStreamConsumer<?, ?> outputStreamConsumer;
     private final String svnInfoOutput = """
             <?xml version="1.0"?>
             <info>
@@ -141,9 +141,9 @@ public class SvnCommandTest {
     @Test
     void shouldFilterModifiedFilesByRepositoryURL() {
         subversion = new SvnCommand(null, testRepo.end2endRepositoryUrl() + "/unit-reports", "user", "pass", false);
-        List list = subversion.modificationsSince(new SubversionRevision(0));
+        List<Modification> list = subversion.modificationsSince(new SubversionRevision(0));
 
-        Modification modification = (Modification) list.get(0);
+        Modification modification = list.getFirst();
         assertThat(modification.getModifiedFiles().size()).isEqualTo(3);
         for (ModifiedFile file : modification.getModifiedFiles()) {
             assertThat(file.getFileName().startsWith("/unit-reports")).isTrue();
@@ -154,9 +154,9 @@ public class SvnCommandTest {
     @Test
     void shouldNotFilterModifiedFilesWhileURLPointsToRoot() {
         subversion = new SvnCommand(null, testRepo.end2endRepositoryUrl(), "user", "pass", false);
-        List list = subversion.modificationsSince(new SubversionRevision(0));
+        List<Modification> list = subversion.modificationsSince(new SubversionRevision(0));
 
-        Modification modification = (Modification) list.get(list.size() - 1);
+        Modification modification = list.getLast();
         assertThat(modification.getModifiedFiles().size()).isEqualTo(7);
     }
 
@@ -177,18 +177,18 @@ public class SvnCommandTest {
 
     @Test
     void shouldGetModificationsFromSubversionSinceARevision() {
-        final List list = subversion.modificationsSince(new SubversionRevision("1"));
+        final List<Modification> list = subversion.modificationsSince(new SubversionRevision("1"));
         assertThat(list.size()).isEqualTo(3);
-        assertThat(((Modification) list.get(0)).getRevision()).isEqualTo("4");
-        assertThat(((Modification) list.get(1)).getRevision()).isEqualTo("3");
-        assertThat(((Modification) list.get(2)).getRevision()).isEqualTo("2");
+        assertThat(list.get(0).getRevision()).isEqualTo("4");
+        assertThat(list.get(1).getRevision()).isEqualTo("3");
+        assertThat(list.get(2).getRevision()).isEqualTo("2");
     }
 
     @Test
     void shouldGetLatestModificationFromSubversion() {
         final List<Modification> materialRevisions = subversion.latestModification();
         assertThat(materialRevisions.size()).isEqualTo(1);
-        final Modification modification = materialRevisions.get(0);
+        final Modification modification = materialRevisions.getFirst();
         assertThat(modification.getComment()).isEqualTo("Added simple build shell to dump the environment to console.");
         assertThat(modification.getModifiedFiles().size()).isEqualTo(1);
     }
@@ -435,9 +435,9 @@ public class SvnCommandTest {
         String filename = "司徒空在此.scn";
         testRepo.checkInOneFile(filename, message);
 
-        Modification modification = subversion.latestModification().get(0);
+        Modification modification = subversion.latestModification().getFirst();
         assertThat(modification.getComment()).isEqualTo(message);
-        assertThat(modification.getModifiedFiles().get(0).getFileName()).contains(filename);
+        assertThat(modification.getModifiedFiles().getFirst().getFileName()).contains(filename);
     }
 
     @Test
@@ -502,7 +502,7 @@ public class SvnCommandTest {
             final CommandLine commandLine = (CommandLine) invocation.getArguments()[0];
             assertThat(commandLine.toString()).contains("svn info --xml --username user --password ****** http://localhost/svn/project1");
             return consoleResult;
-        }).when(spy).executeCommand(any(CommandLine.class));
+        }).when(spy).executeCommand(any());
         final Map<String, String> urlToRemoteUUIDMap = spy.createUrlToRemoteUUIDMap(svnMaterials);
         assertThat(urlToRemoteUUIDMap.size()).isEqualTo(1);
         assertThat(urlToRemoteUUIDMap.get("http://localhost/svn/project1")).isEqualTo("b51fe673-20c0-4205-a07b-5deb54bb09f3");
@@ -527,7 +527,7 @@ public class SvnCommandTest {
             } else {
                 throw new RuntimeException("Some thing crapped out");
             }
-        }).when(spy).executeCommand(any(CommandLine.class));
+        }).when(spy).executeCommand(any());
 
         Map<String, String> urlToRemoteUUIDMap = null;
         try {
@@ -538,7 +538,7 @@ public class SvnCommandTest {
 
         assertThat(urlToRemoteUUIDMap.size()).isEqualTo(1);
         assertThat(urlToRemoteUUIDMap.get("http://localhost/svn/project1")).isEqualTo("b51fe673-20c0-4205-a07b-5deb54bb09f3");
-        verify(spy, times(2)).executeCommand(any(CommandLine.class));
+        verify(spy, times(2)).executeCommand(any());
     }
 
     @Test
@@ -554,7 +554,7 @@ public class SvnCommandTest {
         svnMaterials.add(svnMaterial2);
 
         SvnCommand spy = spy(subversion);
-        doAnswer(new Answer() {
+        doAnswer(new Answer<>() {
             @Override
             public Object answer(InvocationOnMock invocation) {
                 final ConsoleResult consoleResult = mock(ConsoleResult.class);
@@ -577,7 +577,7 @@ public class SvnCommandTest {
                     assertThat(commandString).doesNotContainPattern("password");
                 }
             }
-        }).when(spy).executeCommand(any(CommandLine.class));
+        }).when(spy).executeCommand(any());
 
         spy.createUrlToRemoteUUIDMap(svnMaterials);
 

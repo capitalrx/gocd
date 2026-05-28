@@ -25,6 +25,7 @@ import com.thoughtworks.go.config.elastic.ClusterProfile;
 import com.thoughtworks.go.config.elastic.ElasticProfile;
 import com.thoughtworks.go.config.remote.ConfigRepoConfig;
 import com.thoughtworks.go.server.service.*;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,7 +71,7 @@ public class InternalRolesControllerV3 extends ApiController implements SparkSpr
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before("", mimeType, this::setContentType);
             before("", mimeType, this::verifyContentType);
@@ -96,7 +97,7 @@ public class InternalRolesControllerV3 extends ApiController implements SparkSpr
         rolesViewModel.getAutoSuggestions().put("cluster_profile", clusterProfileIds);
         rolesViewModel.getAutoSuggestions().put("elastic_agent_profile", elasticAgentProfileIds);
 
-        return writerForTopLevelObject(request, response, (outputWriter) -> RolesViewModelRepresenter.toJSON(outputWriter, rolesViewModel));
+        return writerForTopLevelObject(request, response, outputWriter -> RolesViewModelRepresenter.toJSON(outputWriter, rolesViewModel));
     }
 }
 

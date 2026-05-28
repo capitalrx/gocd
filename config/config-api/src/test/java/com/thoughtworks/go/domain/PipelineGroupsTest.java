@@ -59,7 +59,7 @@ public class PipelineGroupsTest {
     }
 
     @Test
-    public void shouldRemovePipelineFromTheGroup() throws Exception {
+    public void shouldRemovePipelineFromTheGroup() {
         PipelineConfig pipelineConfig = createPipelineConfig("pipeline1", "stage1");
         PipelineConfigs defaultGroup = createGroup("defaultGroup", pipelineConfig);
         PipelineGroups pipelineGroups = new PipelineGroups(defaultGroup);
@@ -90,8 +90,8 @@ public class PipelineGroupsTest {
         PipelineConfigs dup = createGroup("first", "pipeline");
         PipelineGroups groups = new PipelineGroups(first, dup);
         groups.validate(null);
-        assertThat(first.errors().on(BasicPipelineConfigs.GROUP)).isEqualTo("Group with name 'first' already exists");
-        assertThat(dup.errors().on(BasicPipelineConfigs.GROUP)).isEqualTo("Group with name 'first' already exists");
+        assertThat(first.errors().firstErrorOn(BasicPipelineConfigs.GROUP)).isEqualTo("Group with name 'first' already exists");
+        assertThat(dup.errors().firstErrorOn(BasicPipelineConfigs.GROUP)).isEqualTo("Group with name 'first' already exists");
     }
 
     @Test
@@ -133,7 +133,7 @@ public class PipelineGroupsTest {
 
     private void assertDuplicateNameErrorOnPipeline(PipelineConfig pipeline, List<String> expectedSources, int sourceCount) {
         assertThat(pipeline.errors().isEmpty()).isFalse();
-        String errorMessage = pipeline.errors().on(PipelineConfig.NAME);
+        String errorMessage = pipeline.errors().firstErrorOn(PipelineConfig.NAME);
         assertThat(errorMessage).contains("You have defined multiple pipelines named 'pipeline1'. Pipeline names must be unique. Source(s):");
         Matcher matcher = Pattern.compile("^.*\\[(.*),\\s(.*),\\s(.*)\\].*$").matcher(errorMessage);
         assertThat(matcher.matches()).isTrue();
@@ -142,7 +142,7 @@ public class PipelineGroupsTest {
         for (int i = 1; i <= matcher.groupCount(); i++) {
             actualSources.add(matcher.group(i));
         }
-        assertThat(actualSources.containsAll(expectedSources)).isTrue();
+        assertThat(actualSources).containsOnlyOnceElementsOf(expectedSources);
     }
 
     @Test
@@ -155,9 +155,9 @@ public class PipelineGroupsTest {
         pipelineGroups.validate(null);
 
         assertThat(pipeline1.errors().isEmpty()).isFalse();
-        assertThat(pipeline1.errors().on(PipelineConfig.NAME)).isEqualTo("You have defined multiple pipelines named 'pipeline1'. Pipeline names must be unique. Source(s): [cruise-config.xml]");
+        assertThat(pipeline1.errors().firstErrorOn(PipelineConfig.NAME)).isEqualTo("You have defined multiple pipelines named 'pipeline1'. Pipeline names must be unique. Source(s): [cruise-config.xml]");
         assertThat(pipeline2.errors().isEmpty()).isFalse();
-        assertThat(pipeline2.errors().on(PipelineConfig.NAME)).isEqualTo("You have defined multiple pipelines named 'pipeline1'. Pipeline names must be unique. Source(s): [cruise-config.xml]");
+        assertThat(pipeline2.errors().firstErrorOn(PipelineConfig.NAME)).isEqualTo("You have defined multiple pipelines named 'pipeline1'. Pipeline names must be unique. Source(s): [cruise-config.xml]");
     }
 
     @Test
@@ -179,7 +179,7 @@ public class PipelineGroupsTest {
     }
 
     @Test
-    public void shouldGetPackageUsageInPipelines() throws Exception {
+    public void shouldGetPackageUsageInPipelines() {
         PackageMaterialConfig packageOne = new PackageMaterialConfig("package-id-one");
         PackageMaterialConfig packageTwo = new PackageMaterialConfig("package-id-two");
         final PipelineConfig p1 = PipelineConfigMother.pipelineConfig("pipeline1", new MaterialConfigs(packageOne, packageTwo), new JobConfigs(new JobConfig(new CaseInsensitiveString("jobName"))));
@@ -199,7 +199,7 @@ public class PipelineGroupsTest {
     }
 
     @Test
-    public void shouldComputePackageUsageInPipelinesOnlyOnce() throws Exception {
+    public void shouldComputePackageUsageInPipelinesOnlyOnce() {
         PackageMaterialConfig packageOne = new PackageMaterialConfig("package-id-one");
         PackageMaterialConfig packageTwo = new PackageMaterialConfig("package-id-two");
         final PipelineConfig p1 = PipelineConfigMother.pipelineConfig("pipeline1", new MaterialConfigs(packageOne, packageTwo), new JobConfigs(new JobConfig(new CaseInsensitiveString("jobName"))));
@@ -214,7 +214,7 @@ public class PipelineGroupsTest {
     }
 
     @Test
-    public void shouldGetPluggableSCMMaterialUsageInPipelines() throws Exception {
+    public void shouldGetPluggableSCMMaterialUsageInPipelines() {
         PluggableSCMMaterialConfig pluggableSCMMaterialOne = new PluggableSCMMaterialConfig("scm-id-one");
         PluggableSCMMaterialConfig pluggableSCMMaterialTwo = new PluggableSCMMaterialConfig("scm-id-two");
         final PipelineConfig p1 = PipelineConfigMother.pipelineConfig("pipeline1", new MaterialConfigs(pluggableSCMMaterialOne, pluggableSCMMaterialTwo), new JobConfigs(new JobConfig(new CaseInsensitiveString("jobName"))));
@@ -242,7 +242,7 @@ public class PipelineGroupsTest {
         PipelineConfigs defaultGroup = createGroup("defaultGroup", createPipelineConfig("pipeline1", "stage1"));
         PipelineGroups groups = new PipelineGroups(defaultGroup);
         assertThat(groups.getLocal().size()).isEqualTo(1);
-        assertThat(groups.getLocal().get(0)).isEqualTo(defaultGroup);
+        assertThat(groups.getLocal().getFirst()).isEqualTo(defaultGroup);
     }
 
     @Test
@@ -251,7 +251,7 @@ public class PipelineGroupsTest {
         defaultGroup.setOrigins(new FileConfigOrigin());
         PipelineGroups groups = new PipelineGroups(defaultGroup);
         assertThat(groups.getLocal().size()).isEqualTo(1);
-        assertThat(groups.getLocal().get(0)).isEqualTo(defaultGroup);
+        assertThat(groups.getLocal().getFirst()).isEqualTo(defaultGroup);
     }
 
     @Test
@@ -279,7 +279,7 @@ public class PipelineGroupsTest {
     }
 
     @Test
-    public void shouldFindGroupByPipelineName() throws Exception {
+    public void shouldFindGroupByPipelineName() {
         PipelineConfig p1Config = createPipelineConfig("pipeline1", "stage1");
         PipelineConfig p2Config = createPipelineConfig("pipeline2", "stage1");
         PipelineConfig p3Config = createPipelineConfig("pipeline3", "stage1");

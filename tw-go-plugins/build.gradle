@@ -1,8 +1,3 @@
-import com.thoughtworks.go.build.DownloadFile
-import com.thoughtworks.go.build.GithubArtifact
-import com.thoughtworks.go.build.VerifyJarTask
-import org.apache.commons.codec.digest.DigestUtils
-
 /*
  * Copyright Thoughtworks, Inc.
  *
@@ -19,6 +14,8 @@ import org.apache.commons.codec.digest.DigestUtils
  * limitations under the License.
  */
 
+import com.thoughtworks.go.build.*
+
 configurations {
   pluginsZipConfig
 }
@@ -27,59 +24,58 @@ def dependencies = [
   new GithubArtifact(
     user: 'gocd',
     repo: 'gocd-ldap-authentication-plugin',
-    tagName: 'v2.3.0-367',
-    asset: 'gocd-ldap-authentication-plugin-2.3.0-367.jar',
-    checksum: 'bf8cdaddb6120c9534f0672d5361ed9014677ff2a0b955b04c72e58c0149c09f'
+    tagName: 'v3.0.1-524',
+    asset: 'gocd-ldap-authentication-plugin-3.0.1-524.jar',
+    checksum: 'f320982074a86543acd5b2b67415e27b842e1fa96d59b7b22bf528b70622cf71'
   ),
   new GithubArtifact(
     user: 'gocd',
     repo: 'gocd-filebased-authentication-plugin',
-    tagName: 'v2.2.0-290',
-    asset: 'gocd-filebased-authentication-plugin-2.2.0-290.jar',
-    checksum: '96d118ac23cd37802d166526576a2515c486c7b8de466849c48fa1333a2d19bc'
+    tagName: 'v2.2.0-401',
+    asset: 'gocd-filebased-authentication-plugin-2.2.0-401.jar',
+    checksum: 'cf4810a6ac5e1c2a69a8e68b7002b054ddfd45183531bf05e33749cc6bc3d70f'
   ),
   new GithubArtifact(
     user: 'tomzo',
     repo: 'gocd-yaml-config-plugin',
-    tagName: 'v1.0.0-391',
-    asset: 'yaml-config-plugin-1.0.0-391.jar',
-    checksum: '9de658e5ac88a0b5bbacc872d2a3bc5cb565dfe25e46154bbd2cb795fb8f68b6'
+    tagName: 'v1.0.0-524',
+    asset: 'yaml-config-plugin-1.0.0-524.jar',
+    checksum: '964b6afa740bb3600dada09250dfe3c4e95d29211615769613651603cc82bc39'
   ),
   new GithubArtifact(
     user: 'tomzo',
     repo: 'gocd-json-config-plugin',
-    tagName: 'v1.0.0-239',
-    asset: 'json-config-plugin-1.0.0-239.jar',
-    checksum: '7b32e22ee9cb802ada05fbc5793a5b403c8869129dbfeaed81ea43a5887a1586'
+    tagName: 'v1.0.0-370',
+    asset: 'json-config-plugin-1.0.0-370.jar',
+    checksum: '79ff2aac3fc04aa686a826b77f2e98ea5294e55df253179d59ac77dbdbd6f7e6'
   ),
   new GithubArtifact(
     user: 'gocd',
     repo: 'gocd-file-based-secrets-plugin',
-    tagName: 'v1.2.0-290',
-    asset: 'gocd-file-based-secrets-plugin-1.2.0-290.jar',
-    checksum: '4e70b2487fbc8bdda438d07e0c45cd19eff9705350665354a6f299455c45b3dd'
+    tagName: 'v1.2.1-420',
+    asset: 'gocd-file-based-secrets-plugin-1.2.1-420.jar',
+    checksum: '985a9b7640df6c66a496b455d30c8e43252da17f06a51cd5dd50d769b326ceb5'
   )
 ]
 
-task createVersionFile {
-  def file = layout.buildDirectory.file("version.txt").get().asFile
-  inputs.property('version', rootProject.version)
-  inputs.property('gitRevision', rootProject.gitRevision)
+tasks.register('createVersionFile') {
+  def goVersions = project.goVersions as GoVersions
+  inputs.property('goVersions', goVersions)
 
+  def file = layout.buildDirectory.file("version.txt").get().asFile
   outputs.file file
 
   doLast {
     file.getParentFile().mkdirs()
     file.withWriter { out ->
-      out.write("${rootProject.version} (${rootProject.gitRevision})")
+      out.write("${goVersions.fullVersion} (${goVersions.gitRevision})")
     }
   }
 }
 
-task downloadPlugins {
-}
+def downloadPlugins = tasks.register('downloadPlugins')
 
-task pluginsZip(type: Zip) {
+def pluginsZip = tasks.register('pluginsZip', Zip) {
   finalizedBy 'verifyPluginZip'
 
   archiveBaseName = 'plugins'
@@ -89,9 +85,8 @@ task pluginsZip(type: Zip) {
   from(dependencies.collect { dep -> destFile(dep) })
 }
 
-task verifyPluginZip(type: VerifyJarTask) {
+tasks.register('verifyPluginZip', VerifyJarTask) {
   jarTask = pluginsZip
-
   expectedJars = [
     '/': dependencies.collect { dep -> "${dep.repo}.jar".toString() }
   ]
@@ -102,19 +97,24 @@ artifacts {
 }
 
 dependencies.each { dep ->
-  task "download-${dep.repo}"(type: DownloadFile) { downloadTask ->
-    pluginsZip.dependsOn downloadTask
-    downloadPlugins.dependsOn downloadTask
+  def downloadTask = tasks.register("download-${dep.repo}", DownloadFile) { downloadTask ->
     downloadTask.src dep.downloadUrl
     downloadTask.dest destFile(dep)
     downloadTask.checksum = dep.checksum
   }
 
-  pluginsZip.from(destFile(dep))
+  downloadPlugins.configure {
+    dependsOn downloadTask
+  }
+
+  pluginsZip.configure { Zip zipTask ->
+    zipTask.dependsOn downloadTask
+    zipTask.from(destFile(dep))
+  }
 }
 
 private File destFile(GithubArtifact dep) {
-  new File(gradle.gradleUserHomeDir, "download-cache/${DigestUtils.md5Hex(dep.downloadUrl)}/${dep.repo}.jar")
+  new File(gradle.gradleUserHomeDir, "download-cache/${TextUtils.md5Hex(dep.downloadUrl)}/${dep.repo}.jar")
 }
 
-task prepare(dependsOn: pluginsZip)
+tasks.register('prepare') { dependsOn pluginsZip }
