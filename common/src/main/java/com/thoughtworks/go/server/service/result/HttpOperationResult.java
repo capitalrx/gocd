@@ -17,9 +17,11 @@ package com.thoughtworks.go.server.service.result;
 
 import com.thoughtworks.go.serverhealth.HealthStateType;
 import com.thoughtworks.go.serverhealth.ServerHealthState;
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
-import static org.apache.http.HttpStatus.SC_FORBIDDEN;
+import java.net.HttpURLConnection;
+
+import static org.apache.commons.lang3.StringUtils.isBlank;
 
 /**
  * Understands how to turn the problems that can occur during api calls into human-readable form and http codes
@@ -86,7 +88,7 @@ public class HttpOperationResult implements OperationResult {
     @Override
     public ServerHealthState forbidden(String message, String description, HealthStateType id) {
         this.message = message;
-        httpCode = SC_FORBIDDEN;
+        httpCode = HttpURLConnection.HTTP_FORBIDDEN;
         return serverHealthStateOperationResult.forbidden(message, description, id);
     }
 
@@ -146,11 +148,11 @@ public class HttpOperationResult implements OperationResult {
     public String fullMessage() {
         ServerHealthState serverHealthState = serverHealthStateOperationResult.getServerHealthState();
         String desc = BLANK_STRING;
-        if (serverHealthState != null && !StringUtils.equals(serverHealthState.getDescription(), message)) {
+        if (serverHealthState != null && !Strings.CS.equals(serverHealthState.getDescription(), message)) {
             desc = serverHealthState.getDescription();
         }
 
-        return StringUtils.isBlank(desc) ? message : String.format("%s { %s }", message, desc);
+        return isBlank(desc) ? message : String.format("%s { %s }", message, desc);
     }
 
     public String detailedMessage() {        //cache me if gc mandates so -jj

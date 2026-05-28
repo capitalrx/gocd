@@ -26,6 +26,7 @@ import com.thoughtworks.go.config.materials.PasswordDeserializer;
 import com.thoughtworks.go.config.remote.ConfigRepoConfig;
 import com.thoughtworks.go.server.materials.MaterialUpdateService;
 import com.thoughtworks.go.server.service.*;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.Routes.ConfigRepos;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
@@ -78,7 +79,7 @@ public class ConfigReposInternalControllerV4 extends AbstractMaterialTestControl
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before("", mimeType, this::setContentType);
             before("", mimeType, authHelper::checkUserAnd403);
@@ -109,9 +110,9 @@ public class ConfigReposInternalControllerV4 extends AbstractMaterialTestControl
 
         List<String> envNames = environmentConfigService.getEnvironmentNames();
         List<PipelineConfigs> groupsForUser = pipelineConfigsService.getGroupsForUser(currentUserLoginName().toString());
-        groupsForUser.forEach((grp) -> {
+        groupsForUser.forEach(grp -> {
             pipelineGroupNames.add(grp.getGroup());
-            pipelineNames.addAll(grp.getPipelines().stream().map((pipelineConfig) -> pipelineConfig.name().toString()).toList());
+            pipelineNames.addAll(grp.getPipelines().stream().map(pipelineConfig -> pipelineConfig.name().toString()).toList());
         });
 
         autoSuggestions.put("environment", envNames);

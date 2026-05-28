@@ -18,7 +18,7 @@ package com.thoughtworks.go.plugin.access.artifact;
 import com.thoughtworks.go.config.ArtifactStore;
 import com.thoughtworks.go.domain.ArtifactPlan;
 import com.thoughtworks.go.plugin.access.ExtensionsRegistry;
-import com.thoughtworks.go.plugin.access.artifact.model.PublishArtifactResponse;
+import com.thoughtworks.go.plugin.access.artifact.models.PublishArtifactResponse;
 import com.thoughtworks.go.plugin.api.request.GoPluginApiRequest;
 import com.thoughtworks.go.plugin.api.response.DefaultGoPluginApiResponse;
 import com.thoughtworks.go.plugin.api.response.validation.ValidationError;
@@ -39,8 +39,8 @@ import static com.thoughtworks.go.plugin.api.response.DefaultGoPluginApiResponse
 import static com.thoughtworks.go.plugin.domain.common.PluginConstants.ARTIFACT_EXTENSION;
 import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 public abstract class ArtifactExtensionTestBase {
@@ -53,7 +53,7 @@ public abstract class ArtifactExtensionTestBase {
     abstract String versionToTestAgainst();
 
     @BeforeEach
-    public void setUp() throws Exception {
+    public void setUp() {
         pluginManager = mock(PluginManager.class);
         extensionsRegistry = mock(ExtensionsRegistry.class);
         artifactExtension = new ArtifactExtension(pluginManager, extensionsRegistry);
@@ -70,7 +70,7 @@ public abstract class ArtifactExtensionTestBase {
 
     @Test
     public void shouldRegisterMessageHandler() {
-        assertTrue(artifactExtension.getMessageHandler(ArtifactMessageConverterV2.VERSION) instanceof ArtifactMessageConverterV2);
+        assertInstanceOf(ArtifactMessageConverterV2.class, artifactExtension.getMessageHandler(ArtifactMessageConverterV2.VERSION));
         assertThat(artifactExtension.getMessageHandler("3.0")).isNull();
     }
 

@@ -15,7 +15,6 @@
  */
 package com.thoughtworks.go.util.command;
 
-import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,8 +24,8 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 public class InMemoryConsumer implements StreamConsumer {
-    private final Queue<String> lines = new ConcurrentLinkedQueue<>();
     private static final Logger LOG = LoggerFactory.getLogger(InMemoryConsumer.class);
+    private final Queue<String> lines = new ConcurrentLinkedQueue<>();
 
     @Override
     public void consumeLine(String line) {
@@ -47,6 +46,6 @@ public class InMemoryConsumer implements StreamConsumer {
 
     @Override
     public String toString() {
-        return StringUtils.join(asList(), "\n");
+        return String.join("\n", lines);
     }
 }

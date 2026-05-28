@@ -58,12 +58,12 @@ public class ClusterProfilesServiceIntegrationTest {
     }
 
     @AfterEach
-    public void tearDown() throws Exception {
+    public void tearDown() {
         configHelper.onTearDown();
     }
 
     @Test
-    public void shouldCreateANewClusterProfile() throws Exception {
+    public void shouldCreateANewClusterProfile() {
         String clusterId = "cluster1";
         HttpLocalizedOperationResult result = new HttpLocalizedOperationResult();
         ClusterProfile clusterProfile = new ClusterProfile(clusterId, "pluginid");
@@ -78,7 +78,7 @@ public class ClusterProfilesServiceIntegrationTest {
     }
 
     @Test
-    public void shouldNotAllowCreationANewClusterProfileWithSameName() throws Exception {
+    public void shouldNotAllowCreationANewClusterProfileWithSameName() {
         String clusterId = "cluster1";
         HttpLocalizedOperationResult result = new HttpLocalizedOperationResult();
         ClusterProfile clusterProfile = new ClusterProfile(clusterId, "pluginid");
@@ -95,7 +95,7 @@ public class ClusterProfilesServiceIntegrationTest {
         assertThat(clusterProfilesService.getPluginProfiles().size()).isEqualTo(1);
         assertThat(result.isSuccessful()).isFalse();
         assertThat(clusterProfile.getAllErrors()).hasSize(1);
-        assertThat(clusterProfile.errors().get("id").get(0)).isEqualTo("Cluster Profile id 'cluster1' is not unique");
+        assertThat(clusterProfile.errors().get("id").getFirst()).isEqualTo("Cluster Profile id 'cluster1' is not unique");
     }
 
     @Test

@@ -23,22 +23,26 @@ configurations {
 }
 
 dependencies {
-  packagingOnly project.deps.bouncyCastle
-  packagingOnly project.deps.bouncyCastlePkix
+  implementation(project(':base')) { capabilities { requireFeature('agent-client') } }
+  implementation(project(':agent-common')) { capabilities { requireFeature('agent-client') } }
+  implementation project.deps.commonsIO
+  implementation project.deps.slf4jApi
 
-  implementation project(path: ':agent-common', configuration: 'runtimeElements')
-
-  testImplementation project(path: ':test:test-utils', configuration: 'runtimeElements')
+  testImplementation(testFixtures(project(':agent-common')))
   testImplementation project.deps.junit5Api
   testImplementation project.deps.mockitoCore
   testRuntimeOnly project.deps.junit5Engine
+  testRuntimeOnly project.deps.junit5PlatformLauncher
+  testImplementation project.deps.assertJ
+  testImplementation project.deps.systemStubs
+
 }
 
 jar {
   archiveClassifier = 'classes'
 }
 
-task fatJar(type: Jar) {
+def fatJar = tasks.register('fatJar', Jar) {
   finalizedBy 'verifyJar'
   dependsOn jar, configurations.packagingOnly, configurations.runtimeClasspath
 
@@ -47,10 +51,10 @@ task fatJar(type: Jar) {
     attributes 'Go-Agent-Launcher-Lib-Dir': 'libs'
   }
 
-  from(configurations.runtimeClasspath + configurations.packagingOnly + jar.archiveFile) { into "libs/" }
+  from({ configurations.runtimeClasspath + configurations.packagingOnly + jar.archiveFile }) { into "libs/" }
 }
 
-task verifyJar(type: VerifyJarTask) {
+tasks.register('verifyJar', VerifyJarTask) {
   jarTask = fatJar
   expectedJars = [
     "libs": [
@@ -61,12 +65,10 @@ task verifyJar(type: VerifyJarTask) {
       "bcprov-jdk18on-${project.versions.bouncyCastle}.jar",
       "bcutil-jdk18on-${project.versions.bouncyCastle}.jar",
       "commons-io-${project.versions.commonsIO}.jar",
-      "commons-lang3-${project.versions.commonsLang3}.jar",
       "httpclient-${project.versions.apacheHttpComponents}.jar",
       "httpcore-4.4.16.jar",
       "jcl-over-slf4j-${project.versions.slf4jBom}.jar",
       "jcommander-${project.versions.jcommander}.jar",
-      "joda-time-${project.versions.jodaTime}.jar",
       "logback-classic-${project.versions.logback}.jar",
       "logback-core-${project.versions.logback}.jar",
       "slf4j-api-${project.versions.slf4jBom}.jar",

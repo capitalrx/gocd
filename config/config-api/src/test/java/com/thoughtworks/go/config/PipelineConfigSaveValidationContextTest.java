@@ -48,7 +48,7 @@ class PipelineConfigSaveValidationContextTest {
     private PipelineConfigSaveValidationContext pipelineContext;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         pipelineConfig = mock(PipelineConfig.class);
         pipelineContext = PipelineConfigSaveValidationContext.forChain(true, "group", pipelineConfig);
     }
@@ -81,17 +81,17 @@ class PipelineConfigSaveValidationContextTest {
     }
 
     @Test
-    void shouldGetAllMaterialsByFingerPrint() throws Exception {
+    void shouldGetAllMaterialsByFingerPrint() {
         CruiseConfig cruiseConfig = new GoConfigMother().cruiseConfigWithPipelineUsingTwoMaterials();
         MaterialConfig expectedMaterial = MaterialConfigsMother.multipleMaterialConfigs().get(1);
         PipelineConfigSaveValidationContext context = PipelineConfigSaveValidationContext.forChain(true, "group", cruiseConfig);
         MaterialConfigs allMaterialsByFingerPrint = context.getAllMaterialsByFingerPrint(expectedMaterial.getFingerprint());
         assertThat(allMaterialsByFingerPrint.size()).isEqualTo(1);
-        assertThat(allMaterialsByFingerPrint.first()).isEqualTo(expectedMaterial);
+        assertThat(allMaterialsByFingerPrint.getFirst()).isEqualTo(expectedMaterial);
     }
 
     @Test
-    void shouldReturnNullIfMatchingMaterialConfigIsNotFound() throws Exception {
+    void shouldReturnNullIfMatchingMaterialConfigIsNotFound() {
         CruiseConfig cruiseConfig = new GoConfigMother().cruiseConfigWithPipelineUsingTwoMaterials();
         PipelineConfigSaveValidationContext context = PipelineConfigSaveValidationContext.forChain(true, "group", cruiseConfig);
         assertThat(context.getAllMaterialsByFingerPrint("does_not_exist")).isNull();
@@ -124,11 +124,11 @@ class PipelineConfigSaveValidationContextTest {
     void shouldFindPipelineByName() {
         BasicCruiseConfig cruiseConfig = GoConfigMother.configWithPipelines("p1");
         PipelineConfigSaveValidationContext context = PipelineConfigSaveValidationContext.forChain(true, "group", cruiseConfig, new PipelineConfig(new CaseInsensitiveString("p2"), new MaterialConfigs()));
-        assertThat(context.getPipelineConfigByName(new CaseInsensitiveString("p1"))).isEqualTo(cruiseConfig.allPipelines().get(0));
+        assertThat(context.getPipelineConfigByName(new CaseInsensitiveString("p1"))).isEqualTo(cruiseConfig.allPipelines().getFirst());
     }
 
     @Test
-    void shouldReturnNullWhenNoMatchingPipelineIsFound() throws Exception {
+    void shouldReturnNullWhenNoMatchingPipelineIsFound() {
         BasicCruiseConfig cruiseConfig = GoConfigMother.configWithPipelines("p1");
         PipelineConfigSaveValidationContext context = PipelineConfigSaveValidationContext.forChain(true, "group", cruiseConfig, new PipelineConfig(new CaseInsensitiveString("p2"), new MaterialConfigs()));
         assertThat(context.getPipelineConfigByName(new CaseInsensitiveString("does_not_exist"))).isNull();
@@ -163,17 +163,7 @@ class PipelineConfigSaveValidationContextTest {
     }
 
     @Test
-    void shouldCheckForExistenceOfTemplate() {
-        BasicCruiseConfig cruiseConfig = new BasicCruiseConfig();
-        cruiseConfig.addTemplate(new PipelineTemplateConfig(new CaseInsensitiveString("t1")));
-        PipelineConfigSaveValidationContext context = PipelineConfigSaveValidationContext.forChain(true, "group", cruiseConfig, new PipelineConfig());
-
-        assertThat(context.doesTemplateExist(new CaseInsensitiveString("t1"))).isTrue();
-        assertThat(context.doesTemplateExist(new CaseInsensitiveString("t2"))).isFalse();
-    }
-
-    @Test
-    void shouldCheckForExistenceOfSCM() throws Exception {
+    void shouldCheckForExistenceOfSCM() {
         BasicCruiseConfig cruiseConfig = new BasicCruiseConfig();
         cruiseConfig.setSCMs(new SCMs(SCMMother.create("scm-id")));
         ValidationContext context = ConfigSaveValidationContext.forChain(cruiseConfig);
@@ -183,10 +173,10 @@ class PipelineConfigSaveValidationContextTest {
     }
 
     @Test
-    void shouldCheckForExistenceOfPackage() throws Exception {
+    void shouldCheckForExistenceOfPackage() {
         BasicCruiseConfig cruiseConfig = new BasicCruiseConfig();
         cruiseConfig.setPackageRepositories(new PackageRepositories(PackageRepositoryMother.create("repo-id")));
-        cruiseConfig.getPackageRepositories().find("repo-id").setPackages(new Packages(PackageDefinitionMother.create("package-id")));
+        cruiseConfig.getPackageRepositories().findByRepoId("repo-id").setPackages(new Packages(PackageDefinitionMother.create("package-id")));
         ValidationContext context = ConfigSaveValidationContext.forChain(cruiseConfig);
 
         assertThat(context.findPackageById("package-id").getId()).isEqualTo("repo-id");

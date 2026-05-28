@@ -16,20 +16,25 @@
 package com.thoughtworks.go.server.controller.actions;
 
 import com.thoughtworks.go.config.validation.GoConfigValidity;
+import com.thoughtworks.go.server.web.GoRequestContext;
+import com.thoughtworks.go.server.web.JsonRenderer;
 import com.thoughtworks.go.server.web.JsonView;
-import com.thoughtworks.go.server.web.SimpleJsonView;
 import com.thoughtworks.go.serverhealth.ServerHealthState;
-import com.thoughtworks.go.util.GoConstants;
+import org.apache.http.HttpHeaders;
 import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.View;
 
+import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.io.PrintWriter;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Stream;
 
 import static com.thoughtworks.go.util.GoConstants.ERROR_FOR_JSON;
 import static com.thoughtworks.go.util.GoConstants.RESPONSE_CHARSET_JSON;
-import static javax.servlet.http.HttpServletResponse.*;
+import static java.net.HttpURLConnection.*;
 
 public class JsonAction implements RestfulAction {
     private final int status;
@@ -46,41 +51,39 @@ public class JsonAction implements RestfulAction {
     }
 
     public static JsonAction jsonCreated(Object json) {
-        return new JsonAction(SC_CREATED, json);
+        return new JsonAction(HTTP_CREATED, json);
     }
 
     public static JsonAction jsonFound(Object json) {
-        return new JsonAction(SC_OK, json);
+        return new JsonAction(HTTP_OK, json);
     }
 
     public static JsonAction jsonNotAcceptable(Object json) {
-        return new JsonAction(SC_NOT_ACCEPTABLE, json);
+        return new JsonAction(HTTP_NOT_ACCEPTABLE, json);
     }
 
     public static JsonAction jsonForbidden() {
-        return new JsonAction(SC_FORBIDDEN, new LinkedHashMap<>());
+        return new JsonAction(HTTP_FORBIDDEN, new LinkedHashMap<>());
     }
 
     public static JsonAction jsonForbidden(String message) {
-        Map<String, Object> map = new LinkedHashMap<>();
-        map.put(ERROR_FOR_JSON, message);
-        return new JsonAction(SC_FORBIDDEN, map);
+        return new JsonAction(HTTP_FORBIDDEN, JsonView.getSimpleAjaxResult(ERROR_FOR_JSON, message));
     }
 
     public static JsonAction jsonBadRequest(Object json) {
-        return new JsonAction(SC_BAD_REQUEST, json);
+        return new JsonAction(HTTP_BAD_REQUEST, json);
     }
 
     public static JsonAction jsonNotFound(Object json) {
-        return new JsonAction(SC_NOT_FOUND, json);
+        return new JsonAction(HTTP_NOT_FOUND, json);
     }
 
     public static JsonAction jsonConflict(Object json) {
-        return new JsonAction(SC_CONFLICT, json);
+        return new JsonAction(HTTP_CONFLICT, json);
     }
 
     public static JsonAction jsonByValidity(Object json, GoConfigValidity.InvalidGoConfig configValidity) {
-        return (Stream.of(GoConfigValidity.VT_CONFLICT, GoConfigValidity.VT_MERGE_OPERATION_ERROR, GoConfigValidity.VT_MERGE_POST_VALIDATION_ERROR, GoConfigValidity.VT_MERGE_PRE_VALIDATION_ERROR).anyMatch(configValidity::isType)) ? jsonConflict(json) : jsonNotFound(json);
+        return Stream.of(GoConfigValidity.VT_CONFLICT, GoConfigValidity.VT_MERGE_OPERATION_ERROR, GoConfigValidity.VT_MERGE_POST_VALIDATION_ERROR, GoConfigValidity.VT_MERGE_PRE_VALIDATION_ERROR).anyMatch(configValidity::isType) ? jsonConflict(json) : jsonNotFound(json);
     }
 
     @Override
@@ -98,8 +101,39 @@ public class JsonAction implements RestfulAction {
         return new ModelAndView(view, JsonView.asMap(json));
     }
 
-    private static class JsonModelAndView extends ModelAndView {
+    private static final String CLEAR_CACHE = "max-age=1, no-cache";
 
+    public static class SimpleJsonView implements View {
+        private final int status;
+        private final Object json;
+
+        public SimpleJsonView(int status, Object json) {
+            this.status = status;
+            this.json = json;
+        }
+
+        @Override
+        public String getContentType() {
+            return RESPONSE_CHARSET_JSON;
+        }
+
+        @Override
+        public void render(Map<String, ?> model, HttpServletRequest request, HttpServletResponse response) throws IOException {
+            // In IE, there's a problem with caching. We want to cache if we can.
+            // This will force the browser to clear the cache only for this page.
+            // If any other pages need to clear the cache, we might want to move this
+            // logic to an interceptor.
+            GoRequestContext goRequestContext = new GoRequestContext(request);
+            response.addHeader(HttpHeaders.CACHE_CONTROL, CLEAR_CACHE);
+            response.setStatus(status);
+            response.setContentType(getContentType());
+            try (PrintWriter writer = response.getWriter()) {
+                JsonRenderer.render(json, goRequestContext, writer);
+            }
+        }
+    }
+
+    private static class JsonModelAndView extends ModelAndView {
         @Override
         public String getViewName() {
             return "jsonView";
@@ -111,10 +145,9 @@ public class JsonAction implements RestfulAction {
             // This will force the browser to clear the cache only for this page.
             // If any other pages need to clear the cache, we might want to move this
             // logic to an interceptor.
-            response.addHeader("Cache-Control", GoConstants.CACHE_CONTROL);
+            response.addHeader(HttpHeaders.CACHE_CONTROL, CLEAR_CACHE);
             response.setStatus(status);
             response.setContentType(RESPONSE_CHARSET_JSON);
         }
     }
-
 }

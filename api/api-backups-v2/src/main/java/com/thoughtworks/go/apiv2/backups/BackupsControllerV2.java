@@ -24,6 +24,7 @@ import com.thoughtworks.go.config.exceptions.EntityType;
 import com.thoughtworks.go.config.exceptions.RecordNotFoundException;
 import com.thoughtworks.go.server.domain.ServerBackup;
 import com.thoughtworks.go.server.service.BackupService;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.RequestContext;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
@@ -60,7 +61,7 @@ public class BackupsControllerV2 extends ApiController implements SparkSpringCon
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before("", mimeType, this::setContentType);
             before("/*", mimeType, this::setContentType);
@@ -78,7 +79,7 @@ public class BackupsControllerV2 extends ApiController implements SparkSpringCon
     public String create(Request request, Response response) {
         ServerBackup backup = backupService.scheduleBackup(currentUsername());
         RequestContext requestContext = RequestContext.requestContext(request);
-        String backupPath = requestContext.pathWithContext(Routes.Backups.serverBackup(String.valueOf(backup.getId())));
+        String backupPath = requestContext.pathFor(Routes.Backups.serverBackup(String.valueOf(backup.getId())));
         response.status(202);
         response.header("Location", backupPath);
         response.header("Retry-After", RETRY_INTERVAL_IN_SECONDS);

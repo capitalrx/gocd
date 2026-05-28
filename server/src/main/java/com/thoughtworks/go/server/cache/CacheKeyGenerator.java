@@ -16,11 +16,13 @@
 package com.thoughtworks.go.server.cache;
 
 import com.thoughtworks.go.config.CaseInsensitiveString;
-import org.apache.commons.lang3.StringUtils;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
-import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import static java.util.stream.Stream.of;
 
 public class CacheKeyGenerator {
     private static final String DELIMITER = ".$";
@@ -30,24 +32,43 @@ public class CacheKeyGenerator {
         this.clazz = clazz;
     }
 
-    public String generate(String identifier, Object... args) {
-        final List<Object> allArgs = Arrays.stream(args).map(arg -> {
-            if (isAllowed(arg)) {
-                return arg;
-            }
-            throw new IllegalArgumentException("Type " + arg.getClass() + " is not allowed here!");
-        }).map(arg -> {
-            if (arg instanceof CaseInsensitiveString) {
-                return ((CaseInsensitiveString) arg).toLower();
-            } else {
-                return arg;
-            }
-        }).collect(Collectors.toList());
+    public @NotNull String generate(@NotNull String identifier, long arg) {
+        return generate(identifier, Long.toString(arg));
+    }
 
-        allArgs.add(0, clazz.getName());
-        allArgs.add(1, identifier);
+    public @NotNull String generate(@NotNull String identifier, String arg) {
+        return String.join(DELIMITER, clazz.getName(), identifier, toStringSafe(arg)).intern();
+    }
 
-        return StringUtils.join(allArgs, DELIMITER).intern();
+    public @NotNull String generate(@NotNull String identifier, String... arg) {
+        return generateFor(identifier, Arrays.stream(arg).map(CacheKeyGenerator::toStringSafe));
+    }
+
+    public @NotNull String generate(@NotNull String identifier, Object... args) {
+        return generateFor(identifier, Arrays.stream(args).map(CacheKeyGenerator::validateArg).map(CacheKeyGenerator::toStringSafe));
+    }
+
+    private @NotNull String generateFor(@NotNull String identifier, Stream<String> args) {
+        return Stream.concat(of(clazz.getName(), identifier), args).collect(Collectors.joining(DELIMITER)).intern();
+    }
+
+    private static String toStringSafe(String arg) {
+        return arg == null ? "" : arg;
+    }
+
+    private static String toStringSafe(Object arg) {
+        if (arg instanceof CaseInsensitiveString) {
+            return ((CaseInsensitiveString) arg).toLower();
+        } else {
+            return arg == null ? "" : arg.toString();
+        }
+    }
+
+    private static Object validateArg(Object arg) {
+        if (isAllowed(arg)) {
+            return arg;
+        }
+        throw new IllegalArgumentException("Type " + arg.getClass() + " is not allowed here!");
     }
 
     private static boolean isAllowed(Object arg) {

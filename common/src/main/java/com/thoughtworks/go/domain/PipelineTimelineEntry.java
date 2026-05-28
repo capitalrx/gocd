@@ -15,6 +15,10 @@
  */
 package com.thoughtworks.go.domain;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.TestOnly;
+
 import java.util.*;
 
 import static com.thoughtworks.go.util.ExceptionUtils.bomb;
@@ -23,81 +27,115 @@ import static com.thoughtworks.go.util.ExceptionUtils.bomb;
  * Understands a pipeline which can be compared based on its material checkin (natural) order
  */
 public class PipelineTimelineEntry implements Comparable<PipelineTimelineEntry> {
+
     private final String pipelineName;
     private final long id;
     private final int counter;
-    private final Map<String, List<Revision>> revisions;
+    private final Map<String, List<Revision>> revisionsByFingerprint;
+
     private PipelineTimelineEntry insertedBefore;
     private PipelineTimelineEntry insertedAfter;
-    private double naturalOrder = 0.0;
+    private double naturalOrder;
     private boolean hasBeenUpdated;
 
-    public PipelineTimelineEntry(String pipelineName, long id, int counter, Map<String, List<Revision>> revisions) {
+    @TestOnly
+    public PipelineTimelineEntry(String pipelineName, long id, int counter, Map<String, List<Revision>> revisionsByFingerprint) {
+        this(pipelineName, id, counter, revisionsByFingerprint, 0.0);
+    }
+
+    public PipelineTimelineEntry(String pipelineName, long id, int counter, Map<String, List<Revision>> revisionsByFingerprint, double naturalOrder) {
         this.pipelineName = pipelineName;
         this.id = id;
         this.counter = counter;
-        this.revisions = revisions;
-    }
-
-    public PipelineTimelineEntry(String pipelineName, long id, Integer counter, Map<String, List<Revision>> revisions, double naturalOrder) {
-        this(pipelineName, id, counter, revisions);
+        this.revisionsByFingerprint = revisionsByFingerprint;
         this.naturalOrder = naturalOrder;
     }
 
+    public boolean addRevision(String fingerprint, Revision rev) {
+        return revisions().computeIfAbsent(fingerprint, k -> new ArrayList<>()).add(rev);
+    }
+
     @Override
-    public int compareTo(PipelineTimelineEntry o) {
-        if (o.getClass() != this.getClass()) {
-            throw new RuntimeException("Cannot compare '" + o + "' with '" + this + "'");
-        }
+    public int compareTo(@NotNull PipelineTimelineEntry o) {
         if (this.equals(o)) {
             return 0;
         }
 
-        Map<Date, TreeSet<Integer>> earlierMods = new HashMap<>();
+        return comparingByRevisions() // Compare across materials based on earliest revision date on matching materials
+            .thenComparingInt(t -> t.counter) // Fallback to counter if revision dates are inconclusive
+            .thenComparingLong(t -> t.id) // then tie-break on ID in the worst case "bug" scenario where pipelines with different capitalization have ended up with identical counters. See the tests.
+            .compare(this, o);
+    }
 
-        for (String materialFlyweight : revisions.keySet()) {
-            List<Revision> thisRevs = this.revisions.get(materialFlyweight);
-            List<Revision> thatRevs = o.revisions.get(materialFlyweight);
-            if (thisRevs == null || thatRevs == null) {
-                continue;
+    private static @NotNull Comparator<PipelineTimelineEntry> comparingByRevisions() {
+        return Comparator.comparing(t -> t.revisionsByFingerprint, (revisionsByFingerprint1, revisionsByFingerprint2) -> {
+            EarliestRev earliestAcrossMaterials = EarliestRev.MAX_VALUE;
+
+            for (Map.Entry<String, List<Revision>> fingerprintRevs : revisionsByFingerprint1.entrySet()) {
+                List<Revision> o1Revs = fingerprintRevs.getValue();
+                if (o1Revs == null) {
+                    continue;
+                }
+                List<Revision> o2Revs = revisionsByFingerprint2.get(fingerprintRevs.getKey());
+                if (o2Revs == null) {
+                    continue;
+                }
+
+                earliestAcrossMaterials = earliestAcrossMaterials.chooseEarliest(o1Revs.getFirst(), o2Revs.getFirst());
             }
-            Revision thisRevision = thisRevs.get(0);
-            Revision thatRevision = thatRevs.get(0);
-            if (thisRevision == null || thatRevision == null) {
-                continue;
+
+            return earliestAcrossMaterials.asCompareToResult();
+        });
+    }
+
+    record EarliestRev(Date date, int thisComparedToEarliest) {
+        static final EarliestRev MAX_VALUE = new EarliestRev(new Date(Long.MAX_VALUE), 0);
+
+        boolean isInconclusive() {
+            return this == MAX_VALUE || isSameDirectionAs(0);
+        }
+
+        private boolean isSameDirectionAs(int compareTo) {
+            return thisComparedToEarliest == compareTo;
+        }
+
+        @NotNull EarliestRev chooseEarliest(@Nullable Revision leftEarliestRev, @Nullable Revision rightEarlierRev) {
+            if (leftEarliestRev == null || rightEarlierRev == null) {
+                return this; // shouldn't happen, but be safe
             }
-            Date thisDate = thisRevision.date;
-            Date thatDate = thatRevision.date;
-            if (thisDate.equals(thatDate)) {
-                continue;
+            int leftComparedToRight = leftEarliestRev.date.compareTo(rightEarlierRev.date);
+            if (leftComparedToRight == 0) {
+                return this; // They are equal; earliest across materials remains unchanged
+            } else {
+                // We have two revs with different dates in same material. Which one is earlier?
+                Date candidateNewMinimum = leftComparedToRight < 0 ? leftEarliestRev.date : rightEarlierRev.date;
+
+                // Is the date earlier than our current minimum; and how does it relate to "this"?
+                return chooseEarliest(candidateNewMinimum, leftComparedToRight);
             }
-            populateEarlierModification(earlierMods, thisDate, thatDate);
         }
-        if (earlierMods.isEmpty()) {
-            return counter < o.counter ? -1 : 1;
+
+        private @NotNull EarliestRev chooseEarliest(@NotNull Date candidateNewMinimum, int leftComparedToRight) {
+            int newComparedToExisting = candidateNewMinimum.compareTo(date);
+
+            if (newComparedToExisting > 0) {
+                return this; // new date greater than current minimum - leave minimum as-is
+            } else if (newComparedToExisting == 0 && (isInconclusive() || isSameDirectionAs(leftComparedToRight))) {
+                return this; // new date candidate is same, and comparison inconclusive or same relationship to - leave as-is
+            } else if (newComparedToExisting == 0) {
+                return new EarliestRev(date, 0); // same date, but different implied comparison - now it's inconclusive
+            } else {
+                return new EarliestRev(candidateNewMinimum, leftComparedToRight); // new date is earlier with clear relationship to "this" Revision
+            }
         }
-        TreeSet<Date> sortedModDate = new TreeSet<>(earlierMods.keySet());
-        if (hasContentionOnEarliestMod(earlierMods, sortedModDate.first())) {
-            return counter < o.counter ? -1 : 1;
+
+        private int asCompareToResult() {
+            return isInconclusive() ? 0 : thisComparedToEarliest;
         }
-        return earlierMods.get(sortedModDate.first()).first();
     }
 
     public int getCounter() {
         return counter;
-    }
-
-    private void populateEarlierModification(Map<Date, TreeSet<Integer>> earlierMods, Date thisDate, Date thatDate) {
-        int value = thisDate.before(thatDate) ? -1 : 1;
-        Date actual = thisDate.before(thatDate) ? thisDate : thatDate;
-        if (!earlierMods.containsKey(actual)) {
-            earlierMods.put(actual, new TreeSet<>());
-        }
-        earlierMods.get(actual).add(value);
-    }
-
-    private boolean hasContentionOnEarliestMod(Map<Date, TreeSet<Integer>> earlierMods, Date earliestModDate) {
-        return earlierMods.get(earliestModDate).size() > 1;
     }
 
     public PipelineTimelineEntry insertedBefore() {
@@ -126,7 +164,7 @@ public class PipelineTimelineEntry implements Comparable<PipelineTimelineEntry> 
         return pipelineName;
     }
 
-    public Long getId() {
+    public long getId() {
         return id;
     }
 
@@ -145,21 +183,18 @@ public class PipelineTimelineEntry implements Comparable<PipelineTimelineEntry> 
 
     @Override
     public int hashCode() {
-        return (int) (id ^ (id >>> 32));
+        return Long.hashCode(id);
     }
 
-    @Override public String toString() {
+    @Override
+    public String toString() {
         return "PipelineTimelineEntry{" +
-                "pipelineName='" + pipelineName + '\'' +
-                ", id=" + id +
-                ", counter=" + counter +
-                ", revisions=" + revisions +
-                ", naturalOrder=" + naturalOrder +
-                '}';
-    }
-
-    public PipelineTimelineEntry previous() {
-        return insertedAfter();
+            "pipelineName='" + pipelineName + '\'' +
+            ", id=" + id +
+            ", counter=" + counter +
+            ", revisions=" + revisionsByFingerprint +
+            ", naturalOrder=" + naturalOrder +
+            '}';
     }
 
     public double naturalOrder() {
@@ -182,10 +217,7 @@ public class PipelineTimelineEntry implements Comparable<PipelineTimelineEntry> 
     }
 
     private double calculateNaturalOrder() {
-        double previous = 0.0;
-        if (insertedAfter != null) {
-            previous = insertedAfter.naturalOrder;
-        }
+        double previous = insertedAfter != null ? insertedAfter.naturalOrder : 0.0;
         if (insertedBefore != null) {
             return (previous + insertedBefore.naturalOrder) / 2.0;
         } else {
@@ -198,22 +230,10 @@ public class PipelineTimelineEntry implements Comparable<PipelineTimelineEntry> 
     }
 
     public Map<String, List<Revision>> revisions() {
-        return revisions;
+        return revisionsByFingerprint;
     }
 
-    public static class Revision {
-        public final Date date;
-        public final String revision;
-        public final String folder;
-        public final long id;
-
-        public Revision(Date date, String revision, String folder, long id) {
-            this.date = date;
-            this.revision = revision;
-            this.folder = folder;
-            this.id = id;
-        }
-
+    public record Revision(@NotNull Date date, String revision, long id) {
         @Override
         public boolean equals(Object o) {
             if (this == o) {
@@ -222,27 +242,21 @@ public class PipelineTimelineEntry implements Comparable<PipelineTimelineEntry> 
             if (o == null || getClass() != o.getClass()) {
                 return false;
             }
-
             Revision revision1 = (Revision) o;
-
-            return Objects.equals(date, revision1.date) &&
-                Objects.equals(revision, revision1.revision);
+            return Objects.equals(date, revision1.date) && Objects.equals(revision, revision1.revision);
         }
 
         @Override
         public int hashCode() {
-            int result = date != null ? date.hashCode() : 0;
-            result = 31 * result + (revision != null ? revision.hashCode() : 0);
-            result = 31 * result + (folder != null ? folder.hashCode() : 0);
-            return result;
+            return Objects.hash(date, revision);
         }
 
-        @Override public String toString() {
-            return "Revision{" +
-                    "date=" + date +
-                    ", revision='" + revision + '\'' +
-                    ", folder='" + folder + '\'' +
-                    '}';
+        @Override
+        public @NotNull String toString() {
+            return new StringJoiner(", ", "Revision[", "]")
+                .add("date=" + date)
+                .add("revision='" + revision + "'")
+                .toString();
         }
 
         public boolean lessThan(Revision revision) {

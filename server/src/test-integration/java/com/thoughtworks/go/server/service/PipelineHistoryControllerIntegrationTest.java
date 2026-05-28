@@ -64,19 +64,16 @@ public class PipelineHistoryControllerIntegrationTest {
     @Autowired private MaterialRepository materialRepository;
     @Autowired private TransactionTemplate transactionTemplate;
 
-    private PipelineWithMultipleStages fixture;
+    private PipelineWithMultipleStages pipelineFixture;
     private HttpServletResponse response;
     private HttpServletRequest request;
-    private static GoConfigFileHelper configHelper = new GoConfigFileHelper();
+    private final GoConfigFileHelper configHelper = new GoConfigFileHelper();
 
     @BeforeEach
     public void setUp(@TempDir Path tempDir) throws Exception {
-        fixture = new PipelineWithMultipleStages(3, materialRepository, transactionTemplate, tempDir);
+        pipelineFixture = new PipelineWithMultipleStages(3, materialRepository, transactionTemplate, tempDir);
         configHelper.usingCruiseConfigDao(goConfigDao);
-        configHelper.onSetUp();
-
-        dbHelper.onSetUp();
-        fixture.usingConfigHelper(configHelper).usingDbHelper(dbHelper).onSetUp();
+        pipelineFixture.usingConfigHelper(configHelper).usingDbHelper(dbHelper).onSetUp();
         goConfigService.forceNotifyListeners();
         request = new MockHttpServletRequest();
         response = new MockHttpServletResponse();
@@ -84,82 +81,81 @@ public class PipelineHistoryControllerIntegrationTest {
 
     @AfterEach
     public void teardown() throws Exception {
-        dbHelper.onTearDown();
-        fixture.onTearDown();
-        configHelper.onTearDown();
+        pipelineFixture.onTearDown();
     }
 
     @Test
-    public void shouldHaveGroupsInJson() throws Exception {
-        fixture.createPipelineWithFirstStagePassedAndSecondStageHasNotStarted();
-        Map jsonMap = requestPipelineHistoryPage();
-        List groups = (List) jsonMap.get("groups");
+    public void shouldHaveGroupsInJson() {
+        pipelineFixture.createPipelineWithFirstStagePassedAndSecondStageHasNotStarted();
+        Map<String, Object> jsonMap = requestPipelineHistoryPage();
+        List<?> groups = (List<?>) jsonMap.get("groups");
         assertThat(groups.size()).isEqualTo(1);
     }
 
     @Test
-    public void canForceShouldBeFalseForUnauthorizedAccess() throws Exception {
+    public void canForceShouldBeFalseForUnauthorizedAccess() {
         configHelper.addSecurityWithAdminConfig();
-        fixture.configStageAsManualApprovalWithApprovedUsers(fixture.devStage, "user");
+        pipelineFixture.configStageAsManualApprovalWithApprovedUsers(pipelineFixture.devStage, "user");
 
-        fixture.createPipelineWithFirstStagePassedAndSecondStageHasNotStarted();
+        pipelineFixture.createPipelineWithFirstStagePassedAndSecondStageHasNotStarted();
 
-        Map jsonMap = requestPipelineHistoryPage();
+        Map<String, Object> jsonMap = requestPipelineHistoryPage();
         assertThat(getItemInJson(jsonMap, "canForce")).isEqualTo("false");
     }
 
     @Test
-    public void canForceShouldBeTrueForAuthorizedUser() throws Exception {
+    public void canForceShouldBeTrueForAuthorizedUser() {
         configHelper.addSecurityWithAdminConfig();
-        fixture.configStageAsManualApprovalWithApprovedUsers(fixture.devStage, "userA");
+        pipelineFixture.configStageAsManualApprovalWithApprovedUsers(pipelineFixture.devStage, "userA");
 
         SessionUtilsHelper.loginAs("userA");
-        Map jsonMap = requestPipelineHistoryPage();
+        Map<String, Object> jsonMap = requestPipelineHistoryPage();
         assertThat(getItemInJson(jsonMap, "canForce")).isEqualTo("true");
     }
 
     @Test
-    public void canPauseShouldBeFalseForUnauthorizedAccess() throws Exception {
+    public void canPauseShouldBeFalseForUnauthorizedAccess() {
         configHelper.addSecurityWithAdminConfig();
         configHelper.setOperatePermissionForGroup("defaultGroup", "jez");
 
-        Map jsonMap = requestPipelineHistoryPage();
+        Map<String, Object> jsonMap = requestPipelineHistoryPage();
         assertThat(getItemInJson(jsonMap, "canPause")).isEqualTo("false");
     }
 
     @Test
-    public void canPauseShouldBeTrueForAuthorizedAccess() throws Exception {
+    public void canPauseShouldBeTrueForAuthorizedAccess() {
         configHelper.addSecurityWithAdminConfig();
         configHelper.setOperatePermissionForGroup("defaultGroup", CaseInsensitiveString.str(Username.ANONYMOUS.getUsername()));
 
-        Map jsonMap = requestPipelineHistoryPage();
+        Map<String, Object> jsonMap = requestPipelineHistoryPage();
         assertThat(getItemInJson(jsonMap, "canPause")).isEqualTo("true");
     }
 
     @Test
     public void hasModificationShouldBeTrueIfThereIsBuildCauseInBuffer() throws Exception {
-        fixture.createNewCheckin();
-        scheduleHelper.autoSchedulePipelinesWithRealMaterials(fixture.pipelineName);
-        Map jsonMap = requestPipelineHistoryPage();
+        pipelineFixture.createNewCheckin();
+        scheduleHelper.autoSchedulePipelinesWithRealMaterials(pipelineFixture.pipelineName);
+        Map<String, Object> jsonMap = requestPipelineHistoryPage();
         assertThat(getItemInJson(jsonMap, "showForceBuildButton")).isEqualTo("true");
     }
 
     @Test
     public void shouldCreateGroupIfPipelineHasModificationEvenNoPipelineHistory() throws Exception {
-        fixture.createNewCheckin();
-        scheduleHelper.autoSchedulePipelinesWithRealMaterials(fixture.pipelineName);
-        Map jsonMap = requestPipelineHistoryPage();
-        List groups = (List) jsonMap.get("groups");
+        pipelineFixture.createNewCheckin();
+        scheduleHelper.autoSchedulePipelinesWithRealMaterials(pipelineFixture.pipelineName);
+        Map<String, Object> jsonMap = requestPipelineHistoryPage();
+        List<?> groups = (List<?>) jsonMap.get("groups");
         assertThat(groups.size()).isEqualTo(1);
     }
 
-    private String getItemInJson(Map jsonMap, String key) {
+    private String getItemInJson(Map<String, Object> jsonMap, String key) {
         return (String) jsonMap.get(key);
     }
 
-    private Map requestPipelineHistoryPage() throws Exception {
-        ModelAndView modelAndView = controller.list(fixture.pipelineName, 10, 0, null, response, request);
-        return (Map) modelAndView.getModel().get("json");
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> requestPipelineHistoryPage() {
+        ModelAndView modelAndView = controller.list(pipelineFixture.pipelineName, 10, 0, null, response);
+        return (Map<String, Object>) modelAndView.getModel().get("json");
     }
 
 }

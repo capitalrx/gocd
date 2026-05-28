@@ -70,9 +70,15 @@ public class GitMaterialConfig extends ScmMaterialConfig implements PasswordAwar
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
-        if (!super.equals(o)) return false;
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
+        if (!super.equals(o)) {
+            return false;
+        }
         GitMaterialConfig that = (GitMaterialConfig) o;
         return Objects.equals(url, that.url) &&
                 Objects.equals(branch, that.branch) &&
@@ -124,13 +130,6 @@ public class GitMaterialConfig extends ScmMaterialConfig implements PasswordAwar
     }
 
     @Override
-    public String getShortRevision(String revision) {
-        if (revision == null) return null;
-        if (revision.length() < 7) return revision;
-        return revision.substring(0, 7);
-    }
-
-    @Override
     public String toString() {
         return "GitMaterialConfig{" +
                 "url=" + url +
@@ -140,26 +139,27 @@ public class GitMaterialConfig extends ScmMaterialConfig implements PasswordAwar
                 '}';
     }
 
+    @SuppressWarnings("unchecked")
     @Override
     public void setConfigAttributes(Object attributes) {
         if (attributes == null) {
             return;
         }
         super.setConfigAttributes(attributes);
-        Map map = (Map) attributes;
+        Map<String, String> map = (Map<String, String>) attributes;
         if (map.containsKey(BRANCH)) {
-            String branchName = (String) map.get(BRANCH);
+            String branchName = map.get(BRANCH);
             this.branch = isBlank(branchName) ? DEFAULT_BRANCH : branchName;
         }
         if (map.containsKey("userName")) {
-            this.userName = (String) map.get("userName");
+            this.userName = map.get("userName");
         }
         if (map.containsKey(PASSWORD_CHANGED) && "1".equals(map.get(PASSWORD_CHANGED))) {
-            String passwordToSet = (String) map.get(PASSWORD);
+            String passwordToSet = map.get(PASSWORD);
             resetPassword(passwordToSet);
         }
         if (map.containsKey(URL)) {
-            this.url = new UrlArgument((String) map.get(URL));
+            this.url = new UrlArgument(map.get(URL));
         }
 
         this.shallowClone = "true".equals(map.get(SHALLOW_CLONE));

@@ -18,9 +18,10 @@ package com.thoughtworks.go.server.controller.actions;
 import org.springframework.web.servlet.ModelAndView;
 
 import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
 
 import static com.thoughtworks.go.util.GoConstants.RESPONSE_CHARSET;
-import static javax.servlet.http.HttpServletResponse.SC_NOT_FOUND;
+import static java.net.HttpURLConnection.HTTP_NOT_FOUND;
 
 public class BasicRestfulAction implements RestfulAction {
     private final int status;
@@ -38,11 +39,11 @@ public class BasicRestfulAction implements RestfulAction {
     }
 
     public static RestfulAction notFound(String errorMessage) {
-        return new BasicRestfulAction(SC_NOT_FOUND, errorMessage);
+        return new BasicRestfulAction(HTTP_NOT_FOUND, errorMessage);
     }
 
     @Override
-    public ModelAndView respond(HttpServletResponse response) throws Exception {
+    public ModelAndView respond(HttpServletResponse response) throws IOException {
         response.setStatus(status);
         response.setContentType(contentType);
         response.getWriter().write(message);

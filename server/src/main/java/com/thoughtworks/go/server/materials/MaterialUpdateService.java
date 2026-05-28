@@ -44,6 +44,7 @@ import com.thoughtworks.go.serverhealth.ServerHealthService;
 import com.thoughtworks.go.util.MaterialFingerprintTag;
 import com.thoughtworks.go.util.ProcessManager;
 import com.thoughtworks.go.util.SystemEnvironment;
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -138,14 +139,13 @@ public class MaterialUpdateService implements GoMessageListener<MaterialUpdateCo
         }
     }
 
-    public void notifyMaterialsForUpdate(Username username, Object params, HttpLocalizedOperationResult result) {
+    public void notifyMaterialsForUpdate(Username username, Map<String, String> attributes, HttpLocalizedOperationResult result) {
         if (!goConfigService.isUserAdmin(username)) {
             result.forbidden("Unauthorized to access this API.", HealthStateType.forbidden());
             return;
         }
-        final Map attributes = (Map) params;
         if (attributes.containsKey(MaterialUpdateService.TYPE)) {
-            PostCommitHookMaterialType materialType = postCommitHookMaterialType.toType((String) attributes.get(MaterialUpdateService.TYPE));
+            PostCommitHookMaterialType materialType = postCommitHookMaterialType.toType(attributes.get(MaterialUpdateService.TYPE));
             if (!materialType.isKnown()) {
                 result.badRequest("The request could not be understood by Go Server due to malformed syntax. The client SHOULD NOT repeat the request without modifications.");
                 return;
@@ -183,11 +183,11 @@ public class MaterialUpdateService implements GoMessageListener<MaterialUpdateCo
         return !allGitMaterials.isEmpty();
     }
 
-    public boolean updateMaterial(MaterialConfig config) {
+    public boolean updateMaterial(@NotNull MaterialConfig config) {
         return updateMaterial(materialConfigConverter.toMaterial(config));
     }
 
-    public boolean updateMaterial(Material material) {
+    public boolean updateMaterial(@NotNull Material material) {
         Date inProgressSince = inProgress.putIfAbsent(material, new Date());
         if (inProgressSince == null || !material.isAutoUpdate()) {
             LOGGER.debug("[Material Update] Starting update of material {}", material);
@@ -287,7 +287,7 @@ public class MaterialUpdateService implements GoMessageListener<MaterialUpdateCo
             return configUpdateQueue;
         }
 
-        return (material instanceof DependencyMaterial) ? dependencyMaterialUpdateQueue : updateQueue;
+        return material instanceof DependencyMaterial ? dependencyMaterialUpdateQueue : updateQueue;
     }
 
     ProcessManager getProcessManager() {
@@ -296,8 +296,9 @@ public class MaterialUpdateService implements GoMessageListener<MaterialUpdateCo
 
     public boolean isInProgress(Material material) {
         for (Material m : this.inProgress.keySet()) {
-            if (m.isSameFlyweight(material))
+            if (m.isSameFlyweight(material)) {
                 return true;
+            }
         }
         return false;
     }

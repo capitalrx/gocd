@@ -15,11 +15,11 @@
  */
 package com.thoughtworks.go.plugin.access.elastic.v4;
 
-import com.google.gson.Gson;
 import com.thoughtworks.go.domain.JobIdentifier;
 import com.thoughtworks.go.plugin.access.elastic.models.AgentMetadata;
 import com.thoughtworks.go.plugin.api.response.validation.ValidationResult;
 import com.thoughtworks.go.plugin.domain.elastic.Capabilities;
+import com.thoughtworks.go.util.json.JsonHelper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -36,25 +36,25 @@ public class ElasticAgentExtensionConverterV4Test {
     private JobIdentifier jobIdentifier;
 
     @BeforeEach
-    public void setUp() throws Exception {
+    public void setUp() {
         jobIdentifier = new JobIdentifier("test-pipeline", 1, "Test Pipeline", "test-stage", "1", "test-job");
         jobIdentifier.setBuildId(100L);
     }
 
     @Test
-    public void shouldUnJSONizeCanHandleResponseBody() {
-        assertTrue(new Gson().fromJson("true", Boolean.class));
-        assertFalse(new Gson().fromJson("false", Boolean.class));
+    public void shouldUnmarshallCanHandleResponseBody() {
+        assertTrue(JsonHelper.fromJson("true", Boolean.class));
+        assertFalse(JsonHelper.fromJson("false", Boolean.class));
     }
 
     @Test
-    public void shouldUnJSONizeShouldAssignWorkResponseFromBody() {
+    public void shouldUnmarshallShouldAssignWorkResponseFromBody() {
         assertTrue(new ElasticAgentExtensionConverterV4().shouldAssignWorkResponseFromBody("true"));
         assertFalse(new ElasticAgentExtensionConverterV4().shouldAssignWorkResponseFromBody("false"));
     }
 
     @Test
-    public void shouldJSONizeCreateAgentRequestBody() throws Exception {
+    public void shouldJSONizeCreateAgentRequestBody() {
         Map<String, String> configuration = new HashMap<>();
         configuration.put("key1", "value1");
         configuration.put("key2", "value2");
@@ -73,7 +73,7 @@ public class ElasticAgentExtensionConverterV4Test {
     }
 
     @Test
-    public void shouldJSONizeShouldAssignWorkRequestBody() throws Exception {
+    public void shouldAssignWorkRequestBody() {
         Map<String, String> configuration = new HashMap<>();
         configuration.put("property_name", "property_value");
         String actual = new ElasticAgentExtensionConverterV4().shouldAssignWorkRequestBody(elasticAgent(), "prod", configuration, jobIdentifier);
@@ -93,7 +93,7 @@ public class ElasticAgentExtensionConverterV4Test {
     }
 
     @Test
-    public void shouldJSONizeJobCompletionRequestBody() throws Exception {
+    public void shouldJSONizeJobCompletionRequestBody() {
         String actual = new ElasticAgentExtensionConverterV4().getJobCompletionRequestBody("ea1", jobIdentifier);
 
         String expected = """
@@ -112,7 +112,7 @@ public class ElasticAgentExtensionConverterV4Test {
     }
 
     @Test
-    public void shouldJSONizeElasticAgentStatusReportRequestBodyWhenElasticAgentIdIsProvided() throws Exception {
+    public void shouldJSONizeElasticAgentStatusReportRequestBodyWhenElasticAgentIdIsProvided() {
         String elasticAgentId = "my-fancy-elastic-agent-id";
         String actual = new ElasticAgentExtensionConverterV4().getAgentStatusReportRequestBody(null, elasticAgentId);
         String expected = format("{" +
@@ -123,7 +123,7 @@ public class ElasticAgentExtensionConverterV4Test {
     }
 
     @Test
-    public void shouldJSONizeElasticAgentStatusReportRequestBodyWhenJobIdentifierIsProvided() throws Exception {
+    public void shouldJSONizeElasticAgentStatusReportRequestBodyWhenJobIdentifierIsProvided() {
         String actual = new ElasticAgentExtensionConverterV4().getAgentStatusReportRequestBody(jobIdentifier, null);
         String expected = """
                 {  "job_identifier": {
@@ -156,20 +156,20 @@ public class ElasticAgentExtensionConverterV4Test {
         ValidationResult result = new ElasticAgentExtensionConverterV4().getElasticProfileValidationResultResponseFromBody(responseBody);
         assertThat(result.isSuccessful()).isEqualTo(false);
         assertThat(result.getErrors().size()).isEqualTo(2);
-        assertThat(result.getErrors().get(0).getKey()).isEqualTo("key-one");
-        assertThat(result.getErrors().get(0).getMessage()).isEqualTo("error on key one");
-        assertThat(result.getErrors().get(1).getKey()).isEqualTo("key-two");
-        assertThat(result.getErrors().get(1).getMessage()).isEqualTo("error on key two");
+        assertThat(result.getErrors().getFirst().getKey()).isEqualTo("key-one");
+        assertThat(result.getErrors().getFirst().getMessage()).isEqualTo("error on key one");
+        assertThat(result.getErrors().getLast().getKey()).isEqualTo("key-two");
+        assertThat(result.getErrors().getLast().getMessage()).isEqualTo("error on key two");
     }
 
     @Test
-    public void shouldUnJSONizeGetProfileViewResponseFromBody() {
+    public void shouldUnmarshallGetProfileViewResponseFromBody() {
         String template = new ElasticAgentExtensionConverterV4().getProfileViewResponseFromBody("{\"template\":\"foo\"}");
         assertThat(template).isEqualTo("foo");
     }
 
     @Test
-    public void shouldUnJSONizeGetImageResponseFromBody() {
+    public void shouldUnmarshallGetImageResponseFromBody() {
         com.thoughtworks.go.plugin.domain.common.Image image = new ElasticAgentExtensionConverterV4().getImageResponseFromBody("{\"content_type\":\"foo\", \"data\":\"bar\"}");
         assertThat(image.getContentType()).isEqualTo("foo");
         assertThat(image.getData()).isEqualTo("bar");

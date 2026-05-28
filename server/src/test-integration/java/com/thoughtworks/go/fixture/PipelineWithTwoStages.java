@@ -52,7 +52,7 @@ import static com.thoughtworks.go.util.ExceptionUtils.bomb;
 import static com.thoughtworks.go.util.ExceptionUtils.bombIf;
 import static com.thoughtworks.go.util.command.ProcessOutputStreamConsumer.inMemoryConsumer;
 
-public class PipelineWithTwoStages implements PreCondition {
+public class PipelineWithTwoStages {
     private SvnCommand svnClient;
     public String groupName = PipelineConfigs.DEFAULT_GROUP;
     public final String pipelineName;
@@ -99,16 +99,10 @@ public class PipelineWithTwoStages implements PreCondition {
         return this;
     }
 
-
     public Material getMaterial() {
-        try {
-            return new SvnMaterial(svnClient);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        return new SvnMaterial(svnClient);
     }
 
-    @Override
     public void onSetUp() throws Exception {
         configHelper.onSetUp();
 
@@ -120,7 +114,7 @@ public class PipelineWithTwoStages implements PreCondition {
         svnClient = new SvnCommand(null, svnTestRepo.projectRepositoryUrl());
 
         MaterialConfigs materialConfigs = MaterialConfigsMother.mockMaterialConfigs(svnTestRepo.projectRepositoryUrl());
-        SvnMaterialConfig svnMaterialConfig = (SvnMaterialConfig) materialConfigs.first();
+        SvnMaterialConfig svnMaterialConfig = (SvnMaterialConfig) materialConfigs.getFirst();
         svnMaterialConfig.setName(new CaseInsensitiveString(DEFAULT_MATERIAL));
         svnMaterialConfig.setConfigAttributes(Map.of(ScmMaterialConfig.FOLDER, "default-folder"));
         configHelper.addPipelineWithGroup(groupName, pipelineName, materialConfigs, devStage, jobsOfDevStage);
@@ -129,7 +123,6 @@ public class PipelineWithTwoStages implements PreCondition {
         dbHelper.onSetUp();
     }
 
-    @Override
     public void onTearDown() throws Exception {
         dbHelper.onTearDown();
         configHelper.onTearDown();
@@ -263,11 +256,7 @@ public class PipelineWithTwoStages implements PreCondition {
         }
     }
 
-    public String pipelineLabel() {
-        return dbHelper.getPipelineDao().mostRecentPipeline(pipelineName).getLabel();
-    }
-
-    public Integer pipelineCounter() {
+    public int pipelineCounter() {
         return dbHelper.getPipelineDao().mostRecentPipeline(pipelineName).getCounter();
     }
 

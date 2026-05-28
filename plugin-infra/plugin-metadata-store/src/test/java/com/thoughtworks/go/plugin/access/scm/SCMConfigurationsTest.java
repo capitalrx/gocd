@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 public class SCMConfigurationsTest {
     @Test
-    public void shouldGetAllSCMsSortedByDisplayOrder() throws Exception {
+    public void shouldGetAllSCMsSortedByDisplayOrder() {
         SCMConfiguration c1 = new SCMConfiguration("k1").with(SCMConfiguration.DISPLAY_ORDER, 2);
         SCMConfiguration c2 = new SCMConfiguration("k2").with(SCMConfiguration.DISPLAY_ORDER, 0);
         SCMConfiguration c3 = new SCMConfiguration("k3").with(SCMConfiguration.DISPLAY_ORDER, 1);
@@ -41,20 +41,20 @@ public class SCMConfigurationsTest {
     }
 
     @Test
-    public void shouldConstructSCMConfiguration() throws Exception {
+    public void shouldConstructSCMConfiguration() {
         SCMPropertyConfiguration scmPropertyConfiguration = new SCMPropertyConfiguration();
         scmPropertyConfiguration.add(new SCMProperty("k1", "v1").with(Property.SECURE, Boolean.TRUE));
 
         SCMConfigurations scmConfigurations = new SCMConfigurations(scmPropertyConfiguration);
 
         assertThat(scmConfigurations.list().size()).isEqualTo(1);
-        SCMConfiguration scmConfiguration = scmConfigurations.list().get(0);
+        SCMConfiguration scmConfiguration = scmConfigurations.list().getFirst();
         assertThat(scmConfiguration.getKey()).isEqualTo("k1");
         assertThat(scmConfiguration.getValue()).isEqualTo("v1");
         assertThat(scmConfiguration.getOption(SCMConfiguration.REQUIRED)).isEqualTo(true);
         assertThat(scmConfiguration.getOption(SCMConfiguration.PART_OF_IDENTITY)).isEqualTo(true);
         assertThat(scmConfiguration.getOption(SCMConfiguration.SECURE)).isEqualTo(true);
-        assertThat(scmConfiguration.getOption(SCMConfiguration.DISPLAY_NAME)).isEqualTo("");
+        assertThat(scmConfiguration.getOption(SCMConfiguration.DISPLAY_NAME)).isEmpty();
         assertThat(scmConfiguration.getOption(SCMConfiguration.DISPLAY_ORDER)).isEqualTo(0);
     }
 }

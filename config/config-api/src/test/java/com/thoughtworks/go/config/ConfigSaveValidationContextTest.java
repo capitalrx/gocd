@@ -15,10 +15,11 @@
  */
 package com.thoughtworks.go.config;
 
+import com.thoughtworks.go.config.ValidationContext.PolicyValidationContext;
+import com.thoughtworks.go.config.ValidationContext.RulesValidationContext;
 import com.thoughtworks.go.config.elastic.*;
 import com.thoughtworks.go.config.materials.MaterialConfigs;
 import com.thoughtworks.go.config.materials.mercurial.HgMaterialConfig;
-import com.thoughtworks.go.config.rules.RulesValidationContext;
 import com.thoughtworks.go.domain.PipelineGroups;
 import com.thoughtworks.go.domain.packagerepository.PackageDefinitionMother;
 import com.thoughtworks.go.domain.packagerepository.PackageRepositories;
@@ -41,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class ConfigSaveValidationContextTest {
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
     }
 
     @Test
@@ -80,7 +81,7 @@ public class ConfigSaveValidationContextTest {
     void shouldGetPipelineConfigByName() {
         BasicCruiseConfig cruiseConfig = GoConfigMother.configWithPipelines("p1");
         ValidationContext context = ConfigSaveValidationContext.forChain(cruiseConfig);
-        assertThat(context.getPipelineConfigByName(new CaseInsensitiveString("p1"))).isEqualTo(cruiseConfig.allPipelines().get(0));
+        assertThat(context.getPipelineConfigByName(new CaseInsensitiveString("p1"))).isEqualTo(cruiseConfig.allPipelines().getFirst());
         assertThat(context.getPipelineConfigByName(new CaseInsensitiveString("does_not_exist"))).isNull();
     }
 
@@ -107,17 +108,7 @@ public class ConfigSaveValidationContextTest {
     }
 
     @Test
-    void shouldCheckForExistenceOfTemplate() {
-        BasicCruiseConfig cruiseConfig = new BasicCruiseConfig();
-        cruiseConfig.addTemplate(new PipelineTemplateConfig(new CaseInsensitiveString("t1")));
-        ValidationContext context = ConfigSaveValidationContext.forChain(cruiseConfig);
-
-        assertThat(context.doesTemplateExist(new CaseInsensitiveString("t1"))).isTrue();
-        assertThat(context.doesTemplateExist(new CaseInsensitiveString("t2"))).isFalse();
-    }
-
-    @Test
-    void shouldCheckForExistenceOfSCMS() throws Exception {
+    void shouldCheckForExistenceOfSCMS() {
         BasicCruiseConfig cruiseConfig = new BasicCruiseConfig();
         cruiseConfig.setSCMs(new SCMs(SCMMother.create("scm-id")));
         ValidationContext context = ConfigSaveValidationContext.forChain(cruiseConfig);
@@ -126,10 +117,10 @@ public class ConfigSaveValidationContextTest {
     }
 
     @Test
-    void shouldCheckForExistenceOfPackage() throws Exception {
+    void shouldCheckForExistenceOfPackage() {
         BasicCruiseConfig cruiseConfig = new BasicCruiseConfig();
         cruiseConfig.setPackageRepositories(new PackageRepositories(PackageRepositoryMother.create("repo-id")));
-        cruiseConfig.getPackageRepositories().find("repo-id").setPackages(new Packages(PackageDefinitionMother.create("package-id")));
+        cruiseConfig.getPackageRepositories().findByRepoId("repo-id").setPackages(new Packages(PackageDefinitionMother.create("package-id")));
         ValidationContext context = ConfigSaveValidationContext.forChain(cruiseConfig);
 
         assertThat(context.findPackageById("package-id").getId()).isEqualTo("repo-id");
@@ -178,7 +169,7 @@ public class ConfigSaveValidationContextTest {
     }
 
     @Nested
-    class rulesValidationContext {
+    class Rules {
         @Test
         void shouldBuildRulesValidationContext() {
             SecretConfig secretConfig = new SecretConfig();
@@ -186,22 +177,22 @@ public class ConfigSaveValidationContextTest {
 
             RulesValidationContext rulesValidationContext = configSaveValidationContext.getRulesValidationContext();
 
-            assertThat(rulesValidationContext.getAllowedActions()).isEqualTo(secretConfig.allowedActions());
-            assertThat(rulesValidationContext.getAllowedTypes()).isEqualTo(secretConfig.allowedTypes());
+            assertThat(rulesValidationContext.allowedActions()).isEqualTo(secretConfig.allowedActions());
+            assertThat(rulesValidationContext.allowedTypes()).isEqualTo(secretConfig.allowedTypes());
         }
     }
 
     @Nested
-    class PolicyValidationContext {
+    class Policy {
         @Test
-        void shouldBuilPolicyValidationContext() {
+        void shouldBuildPolicyValidationContext() {
             RoleConfig roleConfig = new RoleConfig("role");
             ConfigSaveValidationContext configSaveValidationContext = ConfigSaveValidationContext.forChain(roleConfig);
 
-            com.thoughtworks.go.config.policy.PolicyValidationContext policyValidationContext = configSaveValidationContext.getPolicyValidationContext();
+            PolicyValidationContext policyValidationContext = configSaveValidationContext.getPolicyValidationContext();
 
-            assertThat(policyValidationContext.getAllowedActions()).isEqualTo(roleConfig.allowedActions());
-            assertThat(policyValidationContext.getAllowedTypes()).isEqualTo(roleConfig.allowedTypes());
+            assertThat(policyValidationContext.allowedActions()).isEqualTo(roleConfig.allowedActions());
+            assertThat(policyValidationContext.allowedTypes()).isEqualTo(roleConfig.allowedTypes());
 
         }
     }

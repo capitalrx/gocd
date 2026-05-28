@@ -20,6 +20,8 @@ import com.thoughtworks.go.domain.Stage;
 import com.thoughtworks.go.domain.StageIdentifier;
 import com.thoughtworks.go.domain.StageState;
 
+import java.util.Objects;
+
 /**
  * Understands stage details to allow rendering of an entry in stage-history page
  */
@@ -81,26 +83,18 @@ public class StageHistoryEntry extends PersistentObject {
 
         StageHistoryEntry that = (StageHistoryEntry) o;
 
-        if (Double.compare(that.naturalOrder, naturalOrder) != 0) {
-            return false;
-        }
-        if (identifier != null ? !identifier.equals(that.identifier) : that.identifier != null) {
-            return false;
-        }
-        if (state != that.state) {
-            return false;
-        }
-        return rerunOfCounter != null ? rerunOfCounter.equals(that.rerunOfCounter) : that.rerunOfCounter == null;
+        return Double.compare(that.naturalOrder, naturalOrder) == 0 &&
+            Objects.equals(identifier, that.identifier) &&
+            state == that.state &&
+            Objects.equals(rerunOfCounter, that.rerunOfCounter);
     }
 
     @Override
     public int hashCode() {
         int result;
-        long temp;
         result = identifier != null ? identifier.hashCode() : 0;
         result = 31 * result + (state != null ? state.hashCode() : 0);
-        temp = naturalOrder != +0.0d ? Double.doubleToLongBits(naturalOrder) : 0L;
-        result = 31 * result + (int) (temp ^ (temp >>> 32));
+        result = 31 * result + Double.hashCode(naturalOrder);
         return result;
     }
 
@@ -121,6 +115,7 @@ public class StageHistoryEntry extends PersistentObject {
         return rerunOfCounter != null;
     }
 
+    @SuppressWarnings("unused")
     @Deprecated(since = "Only for DB fw usage")
     public void setRerunOfCounter(Integer rerunOfCounter) {
         this.rerunOfCounter = rerunOfCounter;

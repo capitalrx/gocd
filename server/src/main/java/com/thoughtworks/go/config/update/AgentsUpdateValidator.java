@@ -79,7 +79,7 @@ public class AgentsUpdateValidator {
             return;
         }
 
-        if (state.isTrue() || state.isFalse()) {
+        if (state.isPresent()) {
             return;
         }
 
@@ -108,6 +108,6 @@ public class AgentsUpdateValidator {
     }
 
     private List<String> actualOrEmptyList(List<String> list) {
-        return (list == null ? emptyList() : list);
+        return list == null ? emptyList() : list;
     }
 }

@@ -15,18 +15,17 @@
  */
 package com.thoughtworks.go.domain;
 
-import com.rits.cloning.Cloner;
 import com.thoughtworks.go.config.StageConfig;
 import com.thoughtworks.go.util.Clock;
 import com.thoughtworks.go.util.ClonerFactory;
 import org.jetbrains.annotations.TestOnly;
-import org.joda.time.DateTimeUtils;
-import org.joda.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.util.Date;
+import java.util.Objects;
 
 public class Stage extends PersistentObject {
     private static final Logger LOG = LoggerFactory.getLogger(Stage.class);
@@ -52,7 +51,6 @@ public class Stage extends PersistentObject {
     private boolean artifactsDeleted;
 
     private static final StageResult DEFAULT_RESULT = StageResult.Unknown;
-    private static final Cloner CLONER = ClonerFactory.instance();
     private String configVersion = null;
     private StageIdentifier previousStage;
 
@@ -318,15 +316,11 @@ public class Stage extends PersistentObject {
         }
         Date start = new Date(createdTime.getTime());
         Date end = new Date(lastTransitionedTime.getTime());
-        return new RunDuration.ActualDuration(new Duration(end.getTime() - start.getTime()));
+        return new RunDuration.ActualDuration(Duration.ofMillis(end.getTime() - start.getTime()));
     }
 
     public String stageLocator() {
         return identifier.stageLocator();
-    }
-
-    public String stageLocatorForDisplay() {
-        return identifier.stageLocatorForDisplay();
     }
 
     @Override
@@ -340,43 +334,18 @@ public class Stage extends PersistentObject {
 
         Stage stage = (Stage) o;
 
-        if (counter != stage.counter) {
-            return false;
-        }
-        if (orderId != stage.orderId) {
-            return false;
-        }
-        if (fetchMaterials != stage.fetchMaterials) {
-            return false;
-        }
+        return counter == stage.counter &&
+            orderId == stage.orderId &&
+            fetchMaterials == stage.fetchMaterials &&
+            cleanWorkingDir == stage.cleanWorkingDir &&
+            Objects.equals(pipelineId, stage.pipelineId) &&
+            Objects.equals(approvalType, stage.approvalType) &&
+            Objects.equals(approvedBy, stage.approvedBy) &&
+            Objects.equals(cancelledBy, stage.cancelledBy) &&
+            Objects.equals(createdTime, stage.createdTime) &&
+            Objects.equals(name, stage.name) &&
+            result == stage.result;
 
-        if (cleanWorkingDir != stage.cleanWorkingDir) {
-            return false;
-        }
-        if (pipelineId != null ? !pipelineId.equals(stage.pipelineId) : stage.pipelineId != null) {
-            return false;
-        }
-        if (approvalType != null ? !approvalType.equals(stage.approvalType) : stage.approvalType != null) {
-            return false;
-        }
-        if (approvedBy != null ? !approvedBy.equals(stage.approvedBy) : stage.approvedBy != null) {
-            return false;
-        }
-        if (cancelledBy != null ? !cancelledBy.equals(stage.cancelledBy) : stage.cancelledBy != null) {
-            return false;
-        }
-        if (createdTime != null ? !createdTime.equals(stage.createdTime) : stage.createdTime != null) {
-            return false;
-        }
-
-        if (name != null ? !name.equals(stage.name) : stage.name != null) {
-            return false;
-        }
-        if (result != stage.result) {
-            return false;
-        }
-
-        return true;
     }
 
     @Override
@@ -398,7 +367,7 @@ public class Stage extends PersistentObject {
     }
 
     public JobInstance getFirstJob() {
-        return jobInstances.first();
+        return jobInstances.getFirst();
     }
 
     public JobInstances jobsWithResult(JobResult... results) {
@@ -438,10 +407,10 @@ public class Stage extends PersistentObject {
     }
 
     public Stage createClone() {
-        return CLONER.deepClone(this);
+        return ClonerFactory.instance().deepClone(this);
     }
 
-    public void prepareForRerunOf(SchedulingContext context, String latestConfigVersion) {
+    public void prepareForRerunOf(SchedulingContext context, String latestConfigVersion, Clock clock) {
         setId(-1);
         if (rerunOfCounter == null) {
             setRerunOfCounter(counter);
@@ -450,7 +419,7 @@ public class Stage extends PersistentObject {
         setApprovedBy(context.getApprovedBy());
         setLatestRun(true);
         resetResult();
-        setCreatedTime(new Timestamp(DateTimeUtils.currentTimeMillis()));
+        setCreatedTime(new Timestamp(clock.currentTimeMillis()));
         jobInstances.resetJobsIds();
     }
 

@@ -19,11 +19,12 @@ import com.thoughtworks.go.config.materials.mercurial.HgMaterial;
 import com.thoughtworks.go.domain.materials.Material;
 import com.thoughtworks.go.server.materials.postcommit.PostCommitHookImplementer;
 import com.thoughtworks.go.server.materials.postcommit.UrlMatchers;
-import org.apache.commons.lang3.StringUtils;
 
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+
+import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
 public class MercurialPostCommitHookImplementer implements PostCommitHookImplementer {
 
@@ -31,21 +32,19 @@ public class MercurialPostCommitHookImplementer implements PostCommitHookImpleme
     private final UrlMatchers validators = new UrlMatchers();
 
     @Override
-    public Set<Material> prune(Set<Material> materials, Map params) {
-        HashSet<Material> prunedCollection = new HashSet<>();
+    public Set<Material> prune(Set<Material> materials, Map<String, String> params) {
+        Set<Material> prunedCollection = new HashSet<>();
         if (params.containsKey(REPO_URL_PARAM_KEY)) {
-            String paramRepoUrl = (String) params.get(REPO_URL_PARAM_KEY);
-            if (StringUtils.isNotBlank(paramRepoUrl)) {
+            String paramRepoUrl = params.get(REPO_URL_PARAM_KEY);
+            if (isNotBlank(paramRepoUrl)) {
                 for (Material material : materials) {
                     if (material instanceof HgMaterial && isUrlEqual(paramRepoUrl, (HgMaterial) material)) {
                         prunedCollection.add(material);
                     }
                 }
             }
-            return prunedCollection;
-        } else {
-            return prunedCollection;
         }
+        return prunedCollection;
     }
 
     boolean isUrlEqual(String paramRepoUrl, HgMaterial material) {

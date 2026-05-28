@@ -22,6 +22,7 @@ import com.thoughtworks.go.domain.Task;
 import com.thoughtworks.go.service.TaskFactory;
 
 import java.util.Map;
+import java.util.Objects;
 
 @ConfigTag(value = "oncancel", label = "OnCancel")
 public class OnCancelConfig implements Validatable {
@@ -73,15 +74,9 @@ public class OnCancelConfig implements Validatable {
 
         OnCancelConfig that = (OnCancelConfig) o;
 
-        if (task != null ? !task.equals(that.task) : that.task != null) {
-            return false;
-        }
+        return Objects.equals(task, that.task) &&
+            this.shouldKillAll == that.shouldKillAll;
 
-        if (this.shouldKillAll != that.shouldKillAll) {
-            return false;
-        }
-
-        return true;
     }
 
     @Override
@@ -95,14 +90,15 @@ public class OnCancelConfig implements Validatable {
         return task != null;
     }
 
+    @SuppressWarnings("unchecked")
     private void setConfigAttributes(Object attributes, TaskFactory taskFactory) {
-        Map attributeMap = (Map) attributes;
-        Task task = taskFactory.taskInstanceFor((String) attributeMap.get(ON_CANCEL_OPTIONS));
+        Map<String, String> attributeMap = (Map<String, String>) attributes;
+        Task task = taskFactory.taskInstanceFor(attributeMap.get(ON_CANCEL_OPTIONS));
         task.setConfigAttributes(attributeMap.get(task.getTaskType() + "OnCancel"));
         this.task = task;
     }
 
-    public static OnCancelConfig create(Map attributeMap, TaskFactory taskFactory) {
+    public static OnCancelConfig create(Object attributeMap, TaskFactory taskFactory) {
         OnCancelConfig config = new OnCancelConfig(false);
         config.setConfigAttributes(attributeMap, taskFactory);
         return config;
@@ -171,7 +167,7 @@ public class OnCancelConfig implements Validatable {
     }
 
     public boolean validateTree(ValidationContext validationContext) {
-        if(hasCancelTask()){
+        if (hasCancelTask()) {
             return task.validateTree(validationContext);
         }
         return true;

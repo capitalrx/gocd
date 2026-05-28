@@ -43,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class BasicEnvironmentConfigTest extends EnvironmentConfigTestBase {
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         environmentConfig = new BasicEnvironmentConfig(new CaseInsensitiveString("UAT"));
     }
 
@@ -173,10 +173,10 @@ class BasicEnvironmentConfigTest extends EnvironmentConfigTestBase {
             cruiseConfig.addEnvironment(environmentConfig);
 
             environmentConfig.validate(forChain(cruiseConfig, environmentConfig));
-            EnvironmentPipelineConfig reference = environmentConfig.getPipelines().first();
+            EnvironmentPipelineConfig reference = environmentConfig.getPipelines().getFirst();
 
             assertThat(reference.errors()).isNotEmpty();
-            assertThat(reference.errors().on(EnvironmentPipelineConfig.ORIGIN)).startsWith("Environment defined in");
+            assertThat(reference.errors().firstErrorOn(EnvironmentPipelineConfig.ORIGIN)).startsWith("Environment defined in");
         }
 
         @Test
@@ -233,7 +233,7 @@ class BasicEnvironmentConfigTest extends EnvironmentConfigTestBase {
         cruiseConfig.addEnvironment(environmentConfig);
 
         environmentConfig.validate(forChain(cruiseConfig, environmentConfig));
-        EnvironmentPipelineConfig reference = environmentConfig.getPipelines().first();
+        EnvironmentPipelineConfig reference = environmentConfig.getPipelines().getFirst();
 
         assertThat(reference.errors().isEmpty()).isTrue();
     }
@@ -253,10 +253,10 @@ class BasicEnvironmentConfigTest extends EnvironmentConfigTestBase {
             cruiseConfig.addEnvironment(environmentConfig);
 
             environmentConfig.validateTree(forChain(cruiseConfig, environmentConfig), cruiseConfig);
-            EnvironmentPipelineConfig reference = environmentConfig.getPipelines().first();
+            EnvironmentPipelineConfig reference = environmentConfig.getPipelines().getFirst();
 
             assertThat(reference.errors()).isNotEmpty();
-            assertThat(reference.errors().on(EnvironmentPipelineConfig.ORIGIN)).startsWith("Environment defined in");
+            assertThat(reference.errors().firstErrorOn(EnvironmentPipelineConfig.ORIGIN)).startsWith("Environment defined in");
         }
 
         @Test
@@ -299,7 +299,7 @@ class BasicEnvironmentConfigTest extends EnvironmentConfigTestBase {
             List<ConfigErrors> configErrors = environmentConfig.getAllErrors();
             assertThat(validate).isFalse();
             assertThat(configErrors).isNotEmpty();
-            assertThat(configErrors.get(0).on("name")).isEqualTo("Environment Variable cannot have an empty name for environment 'UAT'.");
+            assertThat(configErrors.getFirst().firstErrorOn("name")).isEqualTo("Environment Variable cannot have an empty name for environment 'UAT'.");
         }
 
         @Test
@@ -315,7 +315,7 @@ class BasicEnvironmentConfigTest extends EnvironmentConfigTestBase {
             cruiseConfig.addEnvironment(environmentConfig);
 
             environmentConfig.validate(forChain(cruiseConfig, environmentConfig));
-            EnvironmentPipelineConfig reference = environmentConfig.getPipelines().first();
+            EnvironmentPipelineConfig reference = environmentConfig.getPipelines().getFirst();
 
             assertThat(reference.errors().isEmpty()).isTrue();
         }
@@ -346,7 +346,7 @@ class BasicEnvironmentConfigTest extends EnvironmentConfigTestBase {
         environmentConfig.addError("field-name", "some error message.");
 
         assertThat(environmentConfig.errors().size()).isEqualTo(1);
-        assertThat(environmentConfig.errors().on("field-name")).isEqualTo("some error message.");
+        assertThat(environmentConfig.errors().firstErrorOn("field-name")).isEqualTo("some error message.");
     }
 
     @Test
@@ -546,7 +546,7 @@ class BasicEnvironmentConfigTest extends EnvironmentConfigTestBase {
         cruiseConfig.addEnvironment(environmentConfig);
 
         environmentConfig.validate(forChain(cruiseConfig, environmentConfig));
-        EnvironmentPipelineConfig reference = environmentConfig.getPipelines().first();
+        EnvironmentPipelineConfig reference = environmentConfig.getPipelines().getFirst();
 
         assertThat(reference.errors().isEmpty()).isTrue();
     }
@@ -560,7 +560,7 @@ class BasicEnvironmentConfigTest extends EnvironmentConfigTestBase {
         cruiseConfig.addEnvironment(environmentConfig);
 
         environmentConfig.validateTree(forChain(cruiseConfig, environmentConfig), cruiseConfig);
-        EnvironmentPipelineConfig reference = environmentConfig.getPipelines().first();
+        EnvironmentPipelineConfig reference = environmentConfig.getPipelines().getFirst();
 
         assertThat(reference.errors().isEmpty()).isTrue();
     }

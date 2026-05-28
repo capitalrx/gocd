@@ -79,8 +79,8 @@ public class ScheduledPipelineLoader {
 
                 updateServerHealthStateToError(jobInstance, message, description);
 
-                appendToConsoleLog(jobInstance, message);
-                appendToConsoleLog(jobInstance, description);
+                consoleService.appendToConsoleLogUnchecked(jobInstance.getIdentifier(), "\n" + message + "\n");
+                consoleService.appendToConsoleLogUnchecked(jobInstance.getIdentifier(), "\n" + description + "\n");
 
                 throw new StaleMaterialsOnBuildCause(message);
             }
@@ -123,13 +123,5 @@ public class ScheduledPipelineLoader {
         }
 
         return knownMaterials;
-    }
-
-    private void appendToConsoleLog(JobInstance jobInstance, String message) {
-        try {
-            consoleService.appendToConsoleLog(jobInstance.getIdentifier(), "\n" + message + "\n");
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
     }
 }

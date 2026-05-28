@@ -40,7 +40,7 @@ public class UpdatePipelineConfigsCommand extends PipelineConfigsCommand {
     }
 
     @Override
-    public void update(CruiseConfig preprocessedConfig) throws Exception {
+    public void update(CruiseConfig preprocessedConfig) {
         preprocessedPipelineConfigs = findPipelineConfigs(preprocessedConfig, oldPipelineGroup.getGroup());
         preprocessedPipelineConfigs.setGroup(newPipelineGroup.getGroup());
         preprocessedPipelineConfigs.setAuthorization(newPipelineGroup.getAuthorization());
@@ -57,7 +57,7 @@ public class UpdatePipelineConfigsCommand extends PipelineConfigsCommand {
         });
 
         if (!ErrorCollector.getAllErrors(preprocessedPipelineConfigs).isEmpty()) {
-            BasicCruiseConfig.copyErrors(preprocessedPipelineConfigs, newPipelineGroup);
+            Validatable.copyErrors(preprocessedPipelineConfigs, newPipelineGroup);
             return false;
         }
 

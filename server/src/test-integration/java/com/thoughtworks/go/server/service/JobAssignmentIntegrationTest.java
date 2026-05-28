@@ -38,7 +38,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
-import java.net.UnknownHostException;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,29 +57,28 @@ public class JobAssignmentIntegrationTest {
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private AgentService agentService;
 
-    private PipelineWithTwoStages fixture;
-    private static GoConfigFileHelper configHelper = new GoConfigFileHelper();
+    private PipelineWithTwoStages pipelineFixture;
+    private final GoConfigFileHelper configHelper = new GoConfigFileHelper();
     private SystemEnvironment systemEnvironment;
 
     @BeforeEach
     public void setUp(@TempDir Path tempDir) throws Exception {
-        configHelper.onSetUp();
         configHelper.usingCruiseConfigDao(cruiseConfigDao);
-        fixture = new PipelineWithTwoStages(materialRepository, transactionTemplate, tempDir);
-        fixture.usingConfigHelper(configHelper).usingDbHelper(dbHelper).usingThreeJobs().onSetUp();
+        pipelineFixture = new PipelineWithTwoStages(materialRepository, transactionTemplate, tempDir);
+        pipelineFixture.usingConfigHelper(configHelper).usingDbHelper(dbHelper).usingThreeJobs().onSetUp();
         systemEnvironment = new SystemEnvironment();
     }
 
     @AfterEach
     public void tearDown() throws Exception {
-        fixture.onTearDown();
+        pipelineFixture.onTearDown();
     }
 
     @Test
-    public void shouldAssignJobToRemoteAgent() throws UnknownHostException {
+    public void shouldAssignJobToRemoteAgent() {
         AgentInstance local = setupLocalAgent();
         AgentInstance remote = setupRemoteAgent();
-        fixture.createPipelineWithFirstStageScheduled();
+        pipelineFixture.createPipelineWithFirstStageScheduled();
 
         assignmentService.onTimer();
 
@@ -93,11 +91,11 @@ public class JobAssignmentIntegrationTest {
     }
 
     @Test
-    public void shouldNotAssignJobToRemoteAgentIfReachedLimit() throws UnknownHostException {
+    public void shouldNotAssignJobToRemoteAgentIfReachedLimit() {
         AgentInstance local = setupLocalAgent();
         AgentInstance remote = setupRemoteAgent();
         AgentInstance remote2 = setupRemoteAgent();
-        fixture.createPipelineWithFirstStageScheduled();
+        pipelineFixture.createPipelineWithFirstStageScheduled();
 
         assignmentService.onConfigChange(null);
 
@@ -108,10 +106,10 @@ public class JobAssignmentIntegrationTest {
     }
 
     @Test
-    public void shouldAssignJobToLocalAgentEvenReachedLimit() throws UnknownHostException {
+    public void shouldAssignJobToLocalAgentEvenReachedLimit() {
         AgentInstance local = setupLocalAgent();
         AgentInstance remote = setupRemoteAgent();
-        fixture.createPipelineWithFirstStageScheduled();
+        pipelineFixture.createPipelineWithFirstStageScheduled();
 
         assignmentService.onTimer();
 
@@ -128,7 +126,7 @@ public class JobAssignmentIntegrationTest {
         return instance;
     }
 
-    private AgentInstance setupLocalAgent() throws UnknownHostException {
+    private AgentInstance setupLocalAgent() {
         Agent agent = AgentMother.localAgent();
         agentService.saveOrUpdate(agent);
         return AgentInstance.createFromAgent(agent, systemEnvironment, agentStatusChangeListener());

@@ -26,6 +26,7 @@ import com.thoughtworks.go.plugin.api.response.DefaultGoPluginApiResponse;
 import com.thoughtworks.go.plugin.api.response.GoPluginApiResponse;
 import com.thoughtworks.go.plugin.api.response.execution.ExecutionResult;
 import com.thoughtworks.go.plugin.api.response.validation.ValidationResult;
+import com.thoughtworks.go.plugin.api.task.Task;
 import com.thoughtworks.go.plugin.api.task.TaskConfig;
 import com.thoughtworks.go.plugin.infra.Action;
 import com.thoughtworks.go.plugin.infra.ActionWithReturn;
@@ -37,8 +38,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.util.List;
 
 import static com.thoughtworks.go.plugin.domain.common.PluginConstants.PLUGGABLE_TASK_EXTENSION;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -65,7 +64,7 @@ public class TaskExtensionTest {
     public void setup() {
         extension = new TaskExtension(pluginManager, extensionsRegistry);
         pluginId = "plugin-id";
-        when(pluginManager.resolveExtensionVersion(eq(pluginId), eq(PLUGGABLE_TASK_EXTENSION), any(List.class))).thenReturn("1.0");
+        when(pluginManager.resolveExtensionVersion(eq(pluginId), eq(PLUGGABLE_TASK_EXTENSION), any())).thenReturn("1.0");
 
         pluginSettingsConfiguration = new PluginSettingsConfiguration();
         requestArgumentCaptor = ArgumentCaptor.forClass(GoPluginApiRequest.class);
@@ -90,7 +89,7 @@ public class TaskExtensionTest {
 
         PluginSettingsConfiguration response = extension.getPluginSettingsConfiguration(pluginId);
 
-        assertRequest(requestArgumentCaptor.getValue(), PLUGGABLE_TASK_EXTENSION, "1.0", PluginSettingsConstants.REQUEST_PLUGIN_SETTINGS_CONFIGURATION, null);
+        assertRequest(requestArgumentCaptor.getValue(), PluginSettingsConstants.REQUEST_PLUGIN_SETTINGS_CONFIGURATION, null);
         verify(pluginSettingsJSONMessageHandler).responseMessageForPluginSettingsConfiguration(responseBody);
         assertSame(response, deserializedResponse);
     }
@@ -109,9 +108,9 @@ public class TaskExtensionTest {
 
         String response = extension.getPluginSettingsView(pluginId);
 
-        assertRequest(requestArgumentCaptor.getValue(), PLUGGABLE_TASK_EXTENSION, "1.0", PluginSettingsConstants.REQUEST_PLUGIN_SETTINGS_VIEW, null);
+        assertRequest(requestArgumentCaptor.getValue(), PluginSettingsConstants.REQUEST_PLUGIN_SETTINGS_VIEW, null);
         verify(pluginSettingsJSONMessageHandler).responseMessageForPluginSettingsView(responseBody);
-        assertSame(response, deserializedResponse);
+        assertSame(deserializedResponse, response);
     }
 
     @Test
@@ -131,32 +130,32 @@ public class TaskExtensionTest {
 
         ValidationResult response = extension.validatePluginSettings(pluginId, pluginSettingsConfiguration);
 
-        assertRequest(requestArgumentCaptor.getValue(), PLUGGABLE_TASK_EXTENSION, "1.0", PluginSettingsConstants.REQUEST_VALIDATE_PLUGIN_SETTINGS, requestBody);
+        assertRequest(requestArgumentCaptor.getValue(), PluginSettingsConstants.REQUEST_VALIDATE_PLUGIN_SETTINGS, requestBody);
         verify(pluginSettingsJSONMessageHandler).responseMessageForPluginSettingsValidation(responseBody);
         assertSame(response, deserializedResponse);
     }
 
     @Test
     public void shouldExecuteTheTask() {
-        ActionWithReturn actionWithReturn = mock(ActionWithReturn.class);
-        when(actionWithReturn.execute(any(JsonBasedPluggableTask.class), nullable(GoPluginDescriptor.class))).thenReturn(ExecutionResult.success("yay"));
+        @SuppressWarnings("unchecked") ActionWithReturn<Task, ExecutionResult> actionWithReturn = mock(ActionWithReturn.class);
+        when(actionWithReturn.execute(any(), nullable(GoPluginDescriptor.class))).thenReturn(ExecutionResult.success("yay"));
 
         ExecutionResult executionResult = extension.execute(pluginId, actionWithReturn);
 
-        verify(actionWithReturn).execute(any(JsonBasedPluggableTask.class), nullable(GoPluginDescriptor.class));
+        verify(actionWithReturn).execute(any(), nullable(GoPluginDescriptor.class));
         assertThat(executionResult.getMessagesForDisplay()).isEqualTo("yay");
         assertTrue(executionResult.isSuccessful());
     }
 
     @Test
     public void shouldPerformTheActionOnTask() {
-        Action action = mock(Action.class);
+        @SuppressWarnings("unchecked") Action<Task> action = mock(Action.class);
         final GoPluginDescriptor descriptor = mock(GoPluginDescriptor.class);
         when(pluginManager.getPluginDescriptorFor(pluginId)).thenReturn(descriptor);
 
         extension.doOnTask(pluginId, action);
 
-        verify(action).execute(any(JsonBasedPluggableTask.class), eq(descriptor));
+        verify(action).execute(any(), eq(descriptor));
     }
 
     @Test
@@ -168,19 +167,19 @@ public class TaskExtensionTest {
         when(response.responseCode()).thenReturn(DefaultGoApiResponse.SUCCESS_RESPONSE_CODE);
         when(pluginManager.isPluginOfType(PLUGGABLE_TASK_EXTENSION, pluginId)).thenReturn(true);
         when(response.responseBody()).thenReturn("{\"errors\":{\"key\":\"error\"}}");
-        when(pluginManager.submitTo(eq(pluginId), eq(PLUGGABLE_TASK_EXTENSION), any(GoPluginApiRequest.class))).thenReturn(response);
+        when(pluginManager.submitTo(eq(pluginId), eq(PLUGGABLE_TASK_EXTENSION), any())).thenReturn(response);
 
         ValidationResult validationResult = jsonBasedTaskExtension.validate(pluginId, taskConfig);
 
-        verify(pluginManager).submitTo(eq(pluginId), eq(PLUGGABLE_TASK_EXTENSION), any(GoPluginApiRequest.class));
+        verify(pluginManager).submitTo(eq(pluginId), eq(PLUGGABLE_TASK_EXTENSION), any());
         assertFalse(validationResult.isSuccessful());
-        assertEquals(validationResult.getErrors().get(0).getKey(), "key");
-        assertEquals(validationResult.getErrors().get(0).getMessage(), "error");
+        assertEquals("key", validationResult.getErrors().getFirst().getKey());
+        assertEquals("error", validationResult.getErrors().getFirst().getMessage());
     }
 
-    private void assertRequest(GoPluginApiRequest goPluginApiRequest, String extensionName, String version, String requestName, String requestBody) {
-        assertThat(goPluginApiRequest.extension()).isEqualTo(extensionName);
-        assertThat(goPluginApiRequest.extensionVersion()).isEqualTo(version);
+    private void assertRequest(GoPluginApiRequest goPluginApiRequest, String requestName, String requestBody) {
+        assertThat(goPluginApiRequest.extension()).isEqualTo(com.thoughtworks.go.plugin.domain.common.PluginConstants.PLUGGABLE_TASK_EXTENSION);
+        assertThat(goPluginApiRequest.extensionVersion()).isEqualTo("1.0");
         assertThat(goPluginApiRequest.requestName()).isEqualTo(requestName);
         assertThat(goPluginApiRequest.requestBody()).isEqualTo(requestBody);
     }

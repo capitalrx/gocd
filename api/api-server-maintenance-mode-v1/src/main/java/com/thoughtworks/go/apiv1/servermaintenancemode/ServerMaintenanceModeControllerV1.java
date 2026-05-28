@@ -32,6 +32,7 @@ import com.thoughtworks.go.server.domain.ServerMaintenanceMode;
 import com.thoughtworks.go.server.service.AgentService;
 import com.thoughtworks.go.server.service.MaintenanceModeService;
 import com.thoughtworks.go.server.service.result.HttpLocalizedOperationResult;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
 import com.thoughtworks.go.util.Clock;
@@ -76,7 +77,7 @@ public class ServerMaintenanceModeControllerV1 extends ApiController implements 
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before("", mimeType, this::setContentType);
             before("/*", mimeType, this::setContentType);
@@ -95,7 +96,7 @@ public class ServerMaintenanceModeControllerV1 extends ApiController implements 
         });
     }
 
-    public String enableMaintenanceModeState(Request req, Response res) throws Exception {
+    public String enableMaintenanceModeState(Request req, Response res) throws IOException {
         HttpLocalizedOperationResult result = new HttpLocalizedOperationResult();
         ServerMaintenanceMode existingMaintenanceModeState = maintenanceModeService.get();
         if (existingMaintenanceModeState.isMaintenanceMode()) {
@@ -103,13 +104,13 @@ public class ServerMaintenanceModeControllerV1 extends ApiController implements 
             return renderHTTPOperationResult(result, req, res);
         }
 
-        maintenanceModeService.update(new ServerMaintenanceMode(true, currentUsernameString(), clock.currentTime()));
+        maintenanceModeService.update(new ServerMaintenanceMode(true, currentUsernameString(), clock.currentUtilDate()));
 
         res.status(204);
         return NOTHING;
     }
 
-    public String disableMaintenanceModeState(Request req, Response res) throws Exception {
+    public String disableMaintenanceModeState(Request req, Response res) throws IOException {
         HttpLocalizedOperationResult result = new HttpLocalizedOperationResult();
         ServerMaintenanceMode existingMaintenanceModeState = maintenanceModeService.get();
         if (!existingMaintenanceModeState.isMaintenanceMode()) {
@@ -117,7 +118,7 @@ public class ServerMaintenanceModeControllerV1 extends ApiController implements 
             return renderHTTPOperationResult(result, req, res);
         }
 
-        maintenanceModeService.update(new ServerMaintenanceMode(false, currentUsernameString(), clock.currentTime()));
+        maintenanceModeService.update(new ServerMaintenanceMode(false, currentUsernameString(), clock.currentUtilDate()));
 
         res.status(204);
         return NOTHING;

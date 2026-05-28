@@ -24,6 +24,7 @@ import com.thoughtworks.go.config.materials.ScmMaterialConfig;
 import com.thoughtworks.go.util.command.HgUrlArgument;
 
 import java.util.Map;
+import java.util.Objects;
 
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 import static org.apache.commons.lang3.StringUtils.split;
@@ -97,15 +98,8 @@ public class HgMaterialConfig extends ScmMaterialConfig implements ParamsAttribu
 
         HgMaterialConfig that = (HgMaterialConfig) o;
 
-        if (url != null ? !url.equals(that.url) : that.url != null) {
-            return false;
-        }
-
-        if (branch != null ? !branch.equals(that.branch) : that.branch != null) {
-            return false;
-        }
-
-        return true;
+        return Objects.equals(url, that.url) &&
+            Objects.equals(branch, that.branch);
     }
 
     @Override
@@ -141,42 +135,32 @@ public class HgMaterialConfig extends ScmMaterialConfig implements ParamsAttribu
     }
 
     @Override
-    public String getShortRevision(String revision) {
-        if (revision == null) {
-            return null;
-        }
-        if (revision.length() < 12) {
-            return revision;
-        }
-        return revision.substring(0, 12);
-    }
-
-    @Override
     public String toString() {
         return "HgMaterialConfig{" +
                 "url=" + url +
                 '}';
     }
 
+    @SuppressWarnings("unchecked")
     @Override
     public void setConfigAttributes(Object attributes) {
         if (attributes == null) {
             return;
         }
         super.setConfigAttributes(attributes);
-        Map map = (Map) attributes;
+        Map<String, String> map = (Map<String, String>) attributes;
         if (map.containsKey(URL)) {
-            this.url = new HgUrlArgument((String) map.get(URL));
+            this.url = new HgUrlArgument(map.get(URL));
         }
         if (map.containsKey("userName")) {
-            this.userName = (String) map.get("userName");
+            this.userName = map.get("userName");
         }
         if (map.containsKey(PASSWORD_CHANGED) && "1".equals(map.get(PASSWORD_CHANGED))) {
-            String passwordToSet = (String) map.get(PASSWORD);
+            String passwordToSet = map.get(PASSWORD);
             resetPassword(passwordToSet);
         }
         if (map.containsKey(BRANCH)) {
-            setBranchAttribute((String) map.get(BRANCH));
+            setBranchAttribute(map.get(BRANCH));
         }
     }
 

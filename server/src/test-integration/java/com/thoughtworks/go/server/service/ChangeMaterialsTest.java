@@ -127,7 +127,7 @@ public class ChangeMaterialsTest {
 
         assertThat(mostRecent.getId()).isNotEqualTo(pipeline.getId());
         MaterialRevisions materialRevisions = mostRecent.getBuildCause().getMaterialRevisions();
-        assertEquals(hgTestRepo.latestModifications().get(0).getModifiedTime(), materialRevisions.getDateOfLatestModification());
+        assertEquals(hgTestRepo.latestModifications().getFirst().getModifiedTime(), materialRevisions.getDateOfLatestModification());
     }
 
     @Nested
@@ -142,15 +142,15 @@ public class ChangeMaterialsTest {
         @Test
         public void p4MaterialFromConfigShouldBeEqualWithP4MaterialFromDb() throws Exception {
             cruiseConfig.replaceMaterialConfigForPipeline(PIPELINE_NAME, p4Fixture.materialConfig("//depot/... //localhost/..."));
-            mingle = goConfigDao.load().pipelineConfigByName(new CaseInsensitiveString(PIPELINE_NAME));
+            mingle = goConfigDao.currentConfig().pipelineConfigByName(new CaseInsensitiveString(PIPELINE_NAME));
 
-            assertThat(mingle.materialConfigs().get(0)).isInstanceOf(P4MaterialConfig.class);
+            assertThat(mingle.materialConfigs().getFirst()).isInstanceOf(P4MaterialConfig.class);
 
             scheduleHelper.manuallySchedulePipelineWithRealMaterials(PIPELINE_NAME, username);
 
             scheduleService.autoSchedulePipelinesFromRequestBuffer();
             Pipeline mostRecent = pipelineService.mostRecentFullPipelineByName(PIPELINE_NAME);
-            assertThat(mostRecent.getMaterials().first()).isEqualTo(new MaterialConfigConverter().toMaterial(mingle.materialConfigs().first()));
+            assertThat(mostRecent.getMaterials().getFirst()).isEqualTo(new MaterialConfigConverter().toMaterial(mingle.materialConfigs().getFirst()));
         }
     }
 

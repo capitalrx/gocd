@@ -46,23 +46,23 @@ public class RoleConfigServiceIntegrationTest {
     @Autowired
     GoConfigDao goConfigDao;
 
-    private GoConfigFileHelper configFileHelper;
+    private GoConfigFileHelper configHelper;
 
     @BeforeEach
     public void setUp() throws Exception {
-        configFileHelper = new GoConfigFileHelper(ConfigFileFixture.CONFIG_WITH_ADMIN_AND_SECURITY_AUTH_CONFIG);
-        configFileHelper.usingCruiseConfigDao(goConfigDao);
-        configFileHelper.onSetUp();
+        configHelper = new GoConfigFileHelper(ConfigFileFixture.CONFIG_WITH_ADMIN_AND_SECURITY_AUTH_CONFIG);
+        configHelper.usingCruiseConfigDao(goConfigDao);
+        configHelper.onSetUp();
         goConfigService.forceNotifyListeners();
     }
 
     @AfterEach
-    public void tearDown() throws Exception {
-        configFileHelper.onTearDown();
+    public void tearDown() {
+        configHelper.onTearDown();
     }
 
     @Test
-    public void delete_shouldBeAbleToDeleteAnExistingGoCDRole() throws Exception {
+    public void delete_shouldBeAbleToDeleteAnExistingGoCDRole() {
         RoleConfig role = new RoleConfig(new CaseInsensitiveString("committer"));
 
         roleConfigService.delete(new Username("loser"), role, new HttpLocalizedOperationResult());
@@ -74,7 +74,7 @@ public class RoleConfigServiceIntegrationTest {
     }
 
     @Test
-    public void delete_shouldBeAbleToDeleteAnExistingPluginRole() throws Exception {
+    public void delete_shouldBeAbleToDeleteAnExistingPluginRole() {
         PluginRoleConfig role = new PluginRoleConfig("go_admins", "tw-ldap");
 
         roleConfigService.delete(new Username("loser"), role, new HttpLocalizedOperationResult());

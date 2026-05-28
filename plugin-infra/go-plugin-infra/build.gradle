@@ -16,30 +16,29 @@
 
 description = 'GoCD Plugin Infrastructure'
 
-repositories {
-  maven { url = 'https://jitpack.io' } // Needed for spring-test-junit5
-}
-
 dependencies {
-  implementation project(path: ':base', configuration: 'runtimeElements')
-  implementation project(path: ':util', configuration: 'runtimeElements')
-  implementation project(path: ':plugin-infra:go-plugin-api', configuration: 'runtimeElements')
-  implementation project(path: ':plugin-infra:go-plugin-activator', configuration: 'runtimeElements')
-  implementation project.deps.commonsCollections4
-  compileOnly project.deps.logback
-  api project.deps.jaxbApi
-  api project.deps.jaxbRuntime
+  implementation project(':base')
+  api project(':plugin-infra:go-plugin-api')
+  implementation project(':plugin-infra:go-plugin-activator')
+  implementation project.deps.logback
+  compileOnlyApi project.deps.jaxbApi
+  runtimeOnly project.deps.jaxbRuntime
+  implementation project.deps.commonsIO
+  implementation project.deps.springContext
 
   annotationProcessor project.deps.lombok
   compileOnly project.deps.lombok
 
+  testImplementation project.deps.springTest
   testImplementation project.deps.springTestJunit5
   testImplementation project.deps.mockitoCore
   testImplementation project.deps.mockitoJunit5
-  testImplementation project(path: ':test:test-utils', configuration: 'runtimeElements')
+  testImplementation(testFixtures(project(':test:test-utils')))
   testImplementation project.deps.tinybundles
   testImplementation project.deps.junit5Api
   testRuntimeOnly project.deps.junit5Engine
+  testRuntimeOnly project.deps.junit5PlatformLauncher
+  testImplementation project.deps.assertJ
 }
 
 clean {

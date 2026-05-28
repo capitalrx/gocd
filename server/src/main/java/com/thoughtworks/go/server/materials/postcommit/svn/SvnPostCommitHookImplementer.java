@@ -20,11 +20,12 @@ import com.thoughtworks.go.domain.materials.Material;
 import com.thoughtworks.go.domain.materials.svn.SvnCommand;
 import com.thoughtworks.go.server.materials.postcommit.PostCommitHookImplementer;
 import com.thoughtworks.go.server.materials.postcommit.UrlMatchers;
-import org.apache.commons.lang3.StringUtils;
 
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+
+import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
 public class SvnPostCommitHookImplementer implements PostCommitHookImplementer {
 
@@ -33,10 +34,10 @@ public class SvnPostCommitHookImplementer implements PostCommitHookImplementer {
     private final UrlMatchers validators = new UrlMatchers();
 
     @Override
-    public Set<Material> prune(Set<Material> materials, Map params) {
+    public Set<Material> prune(Set<Material> materials, Map<String, String> params) {
         final HashSet<Material> prunedMaterials = new HashSet<>();
         if (params.containsKey(UUID)) {
-            final String targetUUID = (String) params.get(UUID);
+            final String targetUUID = params.get(UUID);
 
             final Map<String, String> urlToRemoteUUIDMap = createUrlToRemoteUUIDMap(materials);
             for (Material material : materials) {
@@ -45,8 +46,8 @@ public class SvnPostCommitHookImplementer implements PostCommitHookImplementer {
                 }
             }
         } else if (params.containsKey(REPO_URL_PARAM_KEY)) {
-            String paramRepoUrl = (String) params.get(REPO_URL_PARAM_KEY);
-            if (StringUtils.isNotBlank(paramRepoUrl)) {
+            String paramRepoUrl = params.get(REPO_URL_PARAM_KEY);
+            if (isNotBlank(paramRepoUrl)) {
                 for (Material material : materials) {
                     if (material instanceof SvnMaterial && isUrlEqual(paramRepoUrl, (SvnMaterial) material)) {
                         prunedMaterials.add(material);

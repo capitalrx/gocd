@@ -26,23 +26,23 @@ public class ParamStateMachineTest {
     private ParamHandler handler;
 
     @BeforeEach
-    public void setUp() throws Exception {
+    public void setUp() {
         handler = mock(ParamHandler.class);
     }
 
     @Test
-    public void shouldClearPatternWhenFound() throws Exception {
+    public void shouldClearPatternWhenFound() {
         ParamStateMachine stateMachine = new ParamStateMachine();
         stateMachine.process("#{pattern}", handler);
 
         assertThat(ParamStateMachine.ReaderState.IN_PATTERN.pattern.length()).isEqualTo(0);
-        verify(handler).handlePatternFound(any(StringBuilder.class));
+        verify(handler).handlePatternFound(any());
     }
 
     @Test
-    public void shouldClearPatternWhenParameterCannotBeResolved() throws Exception {
+    public void shouldClearPatternWhenParameterCannotBeResolved() {
         ParamStateMachine stateMachine = new ParamStateMachine();
-        doThrow(new IllegalStateException()).when(handler).handlePatternFound(any(StringBuilder.class));
+        doThrow(new IllegalStateException()).when(handler).handlePatternFound(any());
 
         try {
             stateMachine.process("#{pattern}", handler);
@@ -50,6 +50,6 @@ public class ParamStateMachineTest {
             //Ignore to assert on the pattern
         }
         assertThat(ParamStateMachine.ReaderState.IN_PATTERN.pattern.length()).isEqualTo(0);
-        verify(handler).handlePatternFound(any(StringBuilder.class));
+        verify(handler).handlePatternFound(any());
     }
 }

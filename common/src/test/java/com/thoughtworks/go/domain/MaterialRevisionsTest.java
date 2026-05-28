@@ -26,17 +26,18 @@ import com.thoughtworks.go.domain.materials.ModifiedAction;
 import com.thoughtworks.go.helper.MaterialsMother;
 import com.thoughtworks.go.helper.ModificationsMother;
 import com.thoughtworks.go.util.command.EnvironmentVariableContext;
-import org.joda.time.DateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.Map;
 
 import static com.thoughtworks.go.helper.ModificationsMother.*;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.fail;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -51,11 +52,11 @@ public class MaterialRevisionsTest {
 
     @BeforeEach
     public void setUp() {
-        nowMod = new Modification("user3", "fixed the build.", null, new DateTime().toDate(), "100");
+        nowMod = new Modification("user3", "fixed the build.", null, new Date(), "100");
         nowMod.createModifiedFile("foo.java", ".", ModifiedAction.modified);
-        oneHourAgoMod = new Modification("user2", "fixed the build.", null, new DateTime().minusHours(1).toDate(), "89");
+        oneHourAgoMod = new Modification("user2", "fixed the build.", null, Date.from(Instant.now().minus(1, ChronoUnit.HOURS)), "89");
         oneHourAgoMod.createModifiedFile("foo.java", ".", ModifiedAction.modified);
-        yesterdayMod = new Modification("user1", "fixed the build.", null, new DateTime().minusDays(1).toDate(), "9");
+        yesterdayMod = new Modification("user1", "fixed the build.", null, Date.from(Instant.now().minus(1, ChronoUnit.DAYS)), "9");
         yesterdayMod.createModifiedFile("foo.java", ".", ModifiedAction.modified);
 
         material = MaterialsMother.svnMaterial("foo");
@@ -96,7 +97,7 @@ public class MaterialRevisionsTest {
     }
 
     @Test
-    public void shouldReturnOrginalChangeSet() {
+    public void shouldReturnOriginalChangeSet() {
         MaterialRevisions first = new MaterialRevisions(
             svnMaterialRevision("folder1", FILTER_DOC_PDF, aCheckIn("99", "/a.java")),
             svnMaterialRevision("folder2", FILTER_DOC_PDF, aCheckIn("99", "/b.java"))
@@ -195,11 +196,9 @@ public class MaterialRevisionsTest {
     @Test
     public void shouldNotBeAbleToAddANullModification() {
         MaterialRevisions materialRevisions = empty();
-        try {
-            materialRevisions.addRevision(MaterialsMother.svnMaterial(), (Modification) null);
-            fail("Should not be able to add a null modification");
-        } catch (Exception ignored) {
-        }
+        assertThatThrownBy(() -> materialRevisions.addRevision(MaterialsMother.svnMaterial(), (Modification) null))
+            .isInstanceOf(RuntimeException.class)
+            .hasMessageContaining("Modification cannot be null");
     }
 
     @Test
@@ -244,21 +243,21 @@ public class MaterialRevisionsTest {
     }
 
     @Test
-    public void shouldNotMatchWhenMatcherIsNull() throws Exception {
+    public void shouldNotMatchWhenMatcherIsNull() {
         MaterialRevisions materialRevisions = new MaterialRevisions(
             svnMaterialRevision(aCheckIn("100", "README"))
         );
-        assertThat(materialRevisions.containsMyCheckin(new Matcher((String) null))).isFalse();
+        assertThat(materialRevisions.containsMyCheckin(new Matcher(null))).isFalse();
     }
 
     @Test
-    public void shouldReturnTrueIfOneUsernameMatchesInMutipleModifications() throws Exception {
+    public void shouldReturnTrueIfOneUsernameMatchesInMutipleModifications() {
         MaterialRevisions materialRevisions = multipleModifications();
         assertThat(materialRevisions.containsMyCheckin(new Matcher(MOD_USER_COMMITTER))).isTrue();
     }
 
     @Test
-    public void shouldReturnTrueIfUsernameMatchesInOneOfMaterialRevisions() throws Exception {
+    public void shouldReturnTrueIfUsernameMatchesInOneOfMaterialRevisions() {
         MaterialRevisions materialRevisions = new MaterialRevisions(
             svnMaterialRevision(aCheckIn("100", "test.txt")),
             svnMaterialRevision(oneModifiedFile("revision"))
@@ -267,13 +266,13 @@ public class MaterialRevisionsTest {
     }
 
     @Test
-    public void shouldReturnFalseWhenMatcherIsNotAlphaNumberic() throws Exception {
+    public void shouldReturnFalseWhenMatcherIsNotAlphaNumberic() {
         MaterialRevisions materialRevisions = multipleModifications();
         assertThat(materialRevisions.containsMyCheckin(new Matcher("committer.*"))).isFalse();
     }
 
     @Test
-    public void shouldNotMatchMaterialRevisionsWhenEmailMeIsDisabled() throws Exception {
+    public void shouldNotMatchMaterialRevisionsWhenEmailMeIsDisabled() {
         MaterialRevisions materialRevisions = multipleModifications();
         assertThat(materialRevisions.containsMyCheckin(new Matcher(MOD_USER_COMMITTER))).isTrue();
     }
@@ -304,7 +303,7 @@ public class MaterialRevisionsTest {
     }
 
     @Test
-    public void shouldNotBeSameIfOneMaterialRevisionIsNew() throws Exception {
+    public void shouldNotBeSameIfOneMaterialRevisionIsNew() {
         MaterialRevisions first = new MaterialRevisions(
             svnMaterialRevision(oneModifiedFile("svn revision 2"), oneModifiedFile("svn revision 1")),
             hgMaterialRevision(oneModifiedFile("hg revision 1"))
@@ -317,7 +316,7 @@ public class MaterialRevisionsTest {
     }
 
     @Test
-    public void shouldNotBeSameIfOneMaterialRevisionIsNewAndOldOneHadOnlyOneRevision() throws Exception {
+    public void shouldNotBeSameIfOneMaterialRevisionIsNewAndOldOneHadOnlyOneRevision() {
         MaterialRevisions first = new MaterialRevisions(
             svnMaterialRevision(oneModifiedFile("svn revision 2")),
             hgMaterialRevision(oneModifiedFile("hg revision 1"))
@@ -352,7 +351,7 @@ public class MaterialRevisionsTest {
     }
 
     @Test
-    public void shouldUseFirstMaterialAsBuildCauseMessage() throws Exception {
+    public void shouldUseFirstMaterialAsBuildCauseMessage() {
         MaterialRevisions materialRevisions = madeChanges(new boolean[]{true, true},
             oneModifiedFile("user1", "svnRev", TWO_DAYS_AGO_CHECKIN),
             oneModifiedFile("user2", "hgRev", new Date()));
@@ -361,7 +360,7 @@ public class MaterialRevisionsTest {
     }
 
     @Test
-    public void shouldUseFirstChangedMaterialAsBuildCauseMessage() throws Exception {
+    public void shouldUseFirstChangedMaterialAsBuildCauseMessage() {
         MaterialRevisions materialRevisions = madeChanges(new boolean[]{false, true},
             oneModifiedFile("user1", "svnRev", TWO_DAYS_AGO_CHECKIN),
             oneModifiedFile("user2", "hgRev", new Date()));
@@ -370,7 +369,7 @@ public class MaterialRevisionsTest {
     }
 
     @Test
-    public void shouldUseFirstMaterialAsbuildCausedBy() throws Exception {
+    public void shouldUseFirstMaterialAsbuildCausedBy() {
         MaterialRevisions materialRevisions = madeChanges(new boolean[]{true, true},
             oneModifiedFile("user1", "svnRev", TWO_DAYS_AGO_CHECKIN),
             oneModifiedFile("user2", "hgRev", new Date()));
@@ -380,7 +379,7 @@ public class MaterialRevisionsTest {
 
 
     @Test
-    public void shouldUseFirstChangedMaterialAsbuildCausedBy() throws Exception {
+    public void shouldUseFirstChangedMaterialAsbuildCausedBy() {
         MaterialRevisions materialRevisions = madeChanges(new boolean[]{false, true},
             oneModifiedFile("user1", "svnRev", TWO_DAYS_AGO_CHECKIN),
             oneModifiedFile("user2", "hgRev", new Date()));
@@ -389,7 +388,7 @@ public class MaterialRevisionsTest {
     }
 
     @Test
-    public void shouldUseFirstMaterialAsbuildDate() throws Exception {
+    public void shouldUseFirstMaterialAsbuildDate() {
         MaterialRevisions materialRevisions = madeChanges(new boolean[]{true, true},
             oneModifiedFile("user1", "svnRev", TWO_DAYS_AGO_CHECKIN),
             oneModifiedFile("user2", "hgRev", new Date()));
@@ -399,7 +398,7 @@ public class MaterialRevisionsTest {
 
 
     @Test
-    public void shouldUseFirstChangedMaterialAsDate() throws Exception {
+    public void shouldUseFirstChangedMaterialAsDate() {
         Date now = new Date();
         MaterialRevisions materialRevisions = madeChanges(new boolean[]{false, true},
             oneModifiedFile("user1", "svnRev", TWO_DAYS_AGO_CHECKIN),
@@ -409,7 +408,7 @@ public class MaterialRevisionsTest {
     }
 
     @Test
-    public void shouldUseFirstMaterialAsLatestRevision() throws Exception {
+    public void shouldUseFirstMaterialAsLatestRevision() {
         MaterialRevisions materialRevisions = madeChanges(new boolean[]{true, true},
             oneModifiedFile("user1", "Rev.1", TWO_DAYS_AGO_CHECKIN),
             oneModifiedFile("user2", "Rev.2", new Date()));
@@ -418,7 +417,7 @@ public class MaterialRevisionsTest {
     }
 
     @Test
-    public void shouldUseFirstChangedMaterialAsLatestRevision() throws Exception {
+    public void shouldUseFirstChangedMaterialAsLatestRevision() {
         Date now = new Date();
         MaterialRevisions materialRevisions = madeChanges(new boolean[]{false, true},
             oneModifiedFile("user1", "Rev.1", TWO_DAYS_AGO_CHECKIN),
@@ -428,7 +427,7 @@ public class MaterialRevisionsTest {
     }
 
     @Test
-    public void shouldReturnFirstLatestRevisionIfNoChanged() throws Exception {
+    public void shouldReturnFirstLatestRevisionIfNoChanged() {
         MaterialRevisions materialRevisions = new MaterialRevisions(
             svnMaterialRevision(yesterdayMod, oneHourAgoMod),
             svnMaterialRevision(nowMod)

@@ -33,9 +33,8 @@ import com.thoughtworks.go.server.materials.DependencyMaterialUpdateNotifier;
 import com.thoughtworks.go.server.persistence.MaterialRepository;
 import com.thoughtworks.go.server.service.result.HttpLocalizedOperationResult;
 import com.thoughtworks.go.server.transaction.TransactionTemplate;
-import com.thoughtworks.go.server.web.PipelineRevisionRange;
+import com.thoughtworks.go.util.Dates;
 import com.thoughtworks.go.util.GoConfigFileHelper;
-import org.joda.time.DateTime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,7 +45,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionCallbackWithoutResult;
 
-import java.io.IOException;
+import java.time.ZonedDateTime;
 import java.util.*;
 
 import static com.thoughtworks.go.helper.ModificationsMother.checkinWithComment;
@@ -76,10 +75,8 @@ public class ChangesetServiceIntegrationTest {
     private DependencyMaterialUpdateNotifier notifier;
     private PipelineConfig pipelineConfigWithTwoMaterials;
     private PipelineConfig pipelineConfig;
-    private PipelineConfig pipelineConfigWithSvn;
     private ScmMaterial git;
     private ScmMaterial hg;
-    private ScmMaterial svn;
     private GoConfigFileHelper configHelper;
     private static int counter = 0;
 
@@ -92,11 +89,8 @@ public class ChangesetServiceIntegrationTest {
         git.setFolder("git");
         hg = MaterialsMother.hgMaterial();
         hg.setFolder("hg");
-        svn = MaterialsMother.svnMaterial("http://google.com/svn");
-        svn.setFolder("svn");
         pipelineConfig = configHelper.addPipeline("foo-bar", "stage", new MaterialConfigs(hg.config()), "build");
         pipelineConfigWithTwoMaterials = configHelper.addPipeline("foo", "stage", new MaterialConfigs(git.config(), hg.config()), "build");
-        pipelineConfigWithSvn = configHelper.addPipeline("bar", "stage", new MaterialConfigs(svn.config()), "build");
         notifier.disableUpdates();
     }
 
@@ -105,61 +99,6 @@ public class ChangesetServiceIntegrationTest {
         notifier.enableUpdates();
         dbHelper.onTearDown();
         configHelper.onTearDown();
-    }
-
-
-    @Test
-    public void shouldUnderstandModificationsBetween_MultipleSetsOfInstances_OfDifferentPipelines() {
-        Username loser = new Username(new CaseInsensitiveString("loser"));
-        ManualBuild build = new ManualBuild(loser);
-        Date checkinTime = new Date();
-
-        Modification hgCommit1 = checkinWithComment("abcd", "#4518 - foo", checkinTime);
-        Modification gitCommit1 = checkinWithComment("1234", "#3750 - agent index", checkinTime);
-        Pipeline pipelineOne = dbHelper.checkinRevisionsToBuild(build, pipelineConfigWithTwoMaterials, dbHelper.addRevisionsWithModifications(hg, hgCommit1),
-                dbHelper.addRevisionsWithModifications(git, gitCommit1));
-
-        Modification hgCommit2 = checkinWithComment("bcde", "#4520 - foo", checkinTime);
-        Modification gitCommit2 = checkinWithComment("2355", "#3750 - agent index", checkinTime);
-        dbHelper.checkinRevisionsToBuild(build, pipelineConfigWithTwoMaterials, dbHelper.addRevisionsWithModifications(hg, hgCommit2), dbHelper.addRevisionsWithModifications(git, gitCommit2));
-
-
-        Modification hgCommit3 = checkinWithComment("cdef", "#4521 - get gadget working", checkinTime);
-        Modification gitCommit3 = checkinWithComment("2345", "#4200 - whatever", checkinTime);
-        Pipeline pipelineThree = dbHelper.checkinRevisionsToBuild(build, pipelineConfigWithTwoMaterials, dbHelper.addRevisionsWithModifications(hg, hgCommit3),
-                dbHelper.addRevisionsWithModifications(git, gitCommit3));
-
-        Modification svnCommit1 = checkinWithComment("9876", "svn ci", checkinTime);
-        Pipeline pipelineSvnOne = dbHelper.checkinRevisionsToBuild(build, pipelineConfigWithSvn, dbHelper.addRevisionsWithModifications(svn, svnCommit1));
-
-        Modification svnCommit2 = checkinWithComment("5432", "another svn ci", checkinTime);
-        Pipeline pipelineSvnTwo = dbHelper.checkinRevisionsToBuild(build, pipelineConfigWithSvn, dbHelper.addRevisionsWithModifications(svn, svnCommit2));
-
-        Modification svnCommit3 = checkinWithComment("666", "svn ci 3", checkinTime);
-        Modification svnCommit4 = checkinWithComment("121212", "svn ci 4", checkinTime);
-        Pipeline pipelineSvnThree = dbHelper.checkinRevisionsToBuild(build, pipelineConfigWithSvn, dbHelper.addRevisionsWithModifications(svn, svnCommit4, svnCommit3));
-
-        HttpLocalizedOperationResult result = new HttpLocalizedOperationResult();
-        List<MaterialRevision> revisions = changesetService.revisionsBetween(
-                List.of(pipelineRevRange(pipelineOne, pipelineThree), pipelineRevRange(pipelineSvnOne, pipelineSvnThree)),
-                loser, result);
-
-        List<MaterialRevision> expectedRevisions = List.of(
-                new MaterialRevision(hg, hgCommit3, hgCommit2),
-                new MaterialRevision(git, gitCommit3, gitCommit2),
-                new MaterialRevision(svn, svnCommit4, svnCommit3, svnCommit2));
-
-
-        assertMaterialRevisions(expectedRevisions, revisions);
-        assertThat(result.isSuccessful()).isTrue();
-    }
-
-    private PipelineRevisionRange pipelineRevRange(Pipeline from, Pipeline to) {
-        return new PipelineRevisionRange(from.getName(), rev(from), rev(to));
-    }
-
-    private String rev(Pipeline pipeline) {
-        return String.format("%s/%s/%s/%s", pipeline.getName(), pipeline.getCounter(), pipeline.getFirstStage().getName(), pipeline.getFirstStage().getCounter());
     }
 
     @Test
@@ -256,10 +195,10 @@ public class ChangesetServiceIntegrationTest {
     }
 
     @Test
-    public void shouldFailWhenUserDoesNotHaveAccess() throws IOException {
+    public void shouldFailWhenUserDoesNotHaveAccess() {
         configHelper.enableSecurity();
         configHelper.addAdmins("admin");
-        CruiseConfig config = this.configHelper.getCachedGoConfig().loadForEditing();
+        CruiseConfig config = this.configHelper.getGoConfigDao().loadForEditing();
         config.pipelines(BasicPipelineConfigs.DEFAULT_GROUP).setAuthorization(new Authorization(new ViewConfig(new AdminUser(new CaseInsensitiveString("admin")))));
         configHelper.writeConfigFile(config);
         HttpLocalizedOperationResult result = new HttpLocalizedOperationResult();
@@ -292,23 +231,23 @@ public class ChangesetServiceIntegrationTest {
         Username loser = new Username(new CaseInsensitiveString("loser"));
         ManualBuild build = new ManualBuild(loser);
 
-        DateTime now = new DateTime();
-        Pipeline firstPipeline = dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("1", "#3518 - hg - foo", now.toDate())));
+        ZonedDateTime now = ZonedDateTime.now();
+        Pipeline firstPipeline = dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("1", "#3518 - hg - foo", Dates.from(now))));
 
-        Modification bisectModification = checkinWithComment("3", "#4750 - Rev 3", now.plusDays(3).toDate());
-        dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("2", "#3750 - Rev 2", now.plusDays(2).toDate()), bisectModification,
-                checkinWithComment("4", "#4750 - Rev 4", now.plus(4).toDate())));
+        Modification bisectModification = checkinWithComment("3", "#4750 - Rev 3", Dates.from(now.plusDays(3)));
+        dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("2", "#3750 - Rev 2", Dates.from(now.plusDays(2))), bisectModification,
+                checkinWithComment("4", "#4750 - Rev 4", Dates.from(now.plusDays(4)))));
 
-        dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("5", "#5750 - Rev 5", now.plusDays(5).toDate())));
+        dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("5", "#5750 - Rev 5", Dates.from(now.plusDays(5)))));
 
         Pipeline bisectPipeline = dbHelper.checkinRevisionsToBuild(build, pipelineConfig, new MaterialRevision(hg, bisectModification));
 
-        Pipeline nextPipeline = dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("6", "#4150 - Rev 6", now.plusDays(7).toDate())));
+        Pipeline nextPipeline = dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("6", "#4150 - Rev 6", Dates.from(now.plusDays(7)))));
 
         HttpLocalizedOperationResult result = new HttpLocalizedOperationResult();
         //when to counter is a bisect
-        List<MaterialRevision> revisionList = changesetService.
-                revisionsBetween("foo-bar", firstPipeline.getCounter(), bisectPipeline.getCounter(), new Username(new CaseInsensitiveString("loser")), result, true);
+        List<MaterialRevision> revisionList = changesetService
+            .revisionsBetween("foo-bar", firstPipeline.getCounter(), bisectPipeline.getCounter(), new Username(new CaseInsensitiveString("loser")), result, true);
         assertThat(stringRevisions(revisionList)).isEqualTo(List.of("5", "2", "3", "4"));
 
         //When from counter is a bisect
@@ -321,18 +260,18 @@ public class ChangesetServiceIntegrationTest {
         Username loser = new Username(new CaseInsensitiveString("loser"));
         ManualBuild build = new ManualBuild(loser);
 
-        DateTime now = new DateTime();
-        Pipeline firstPipeline = dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("1", "#3518 - hg - foo", now.toDate())));
+        ZonedDateTime now = ZonedDateTime.now();
+        Pipeline firstPipeline = dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("1", "#3518 - hg - foo", Dates.from(now))));
 
-        Modification bisectModification = checkinWithComment("3", "#4750 - Rev 3", now.plusDays(3).toDate());
-        dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("2", "#3750 - Rev 2", now.plusDays(2).toDate()), bisectModification,
-                checkinWithComment("4", "#4750 - Rev 4", now.plus(4).toDate())));
+        Modification bisectModification = checkinWithComment("3", "#4750 - Rev 3", Dates.from(now.plusDays(3)));
+        dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("2", "#3750 - Rev 2", Dates.from(now.plusDays(2))), bisectModification,
+                checkinWithComment("4", "#4750 - Rev 4", Dates.from(now.plusDays(4)))));
 
-        dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("5", "#5750 - Rev 5", now.plusDays(5).toDate())));
+        dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("5", "#5750 - Rev 5", Dates.from(now.plusDays(5)))));
 
         Pipeline bisectPipeline = dbHelper.checkinRevisionsToBuild(build, pipelineConfig, new MaterialRevision(hg, bisectModification));
 
-        Pipeline nextPipeline = dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("6", "#4150 - Rev 6", now.plusDays(7).toDate())));
+        Pipeline nextPipeline = dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("6", "#4150 - Rev 6", Dates.from(now.plusDays(7)))));
 
         HttpLocalizedOperationResult result = new HttpLocalizedOperationResult();
         //when to counter is a bisect
@@ -350,29 +289,29 @@ public class ChangesetServiceIntegrationTest {
         Username loser = new Username(new CaseInsensitiveString("loser"));
         ManualBuild build = new ManualBuild(loser);
 
-        DateTime now = new DateTime();
+        ZonedDateTime now = ZonedDateTime.now();
         Pipeline firstPipeline = dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg,
-                checkinWithComment("1", "#3518 - hg - foo", now.toDate())));
+                checkinWithComment("1", "#3518 - hg - foo", Dates.from(now))));
 
-        Modification bisectModification = checkinWithComment("3", "#4750 - Rev 3", now.plusDays(3).toDate());
+        Modification bisectModification = checkinWithComment("3", "#4750 - Rev 3", Dates.from(now.plusDays(3)));
         dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg,
-                checkinWithComment("2", "#3750 - Rev 2", now.plusDays(2).toDate()),
+                checkinWithComment("2", "#3750 - Rev 2", Dates.from(now.plusDays(2))),
                 bisectModification,
-                checkinWithComment("4", "#4750 - Rev 4", now.plusDays(4).toDate())));
+                checkinWithComment("4", "#4750 - Rev 4", Dates.from(now.plusDays(4)))));
 
-        dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("5", "#5750 - Rev 5", now.plusDays(5).toDate())));
+        dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg, checkinWithComment("5", "#5750 - Rev 5", Dates.from(now.plusDays(5)))));
 
         dbHelper.checkinRevisionsToBuild(build, pipelineConfig, new MaterialRevision(hg, bisectModification));
 
         Pipeline lastPipeline = dbHelper.checkinRevisionsToBuild(build, pipelineConfig, dbHelper.addRevisionsWithModifications(hg,
-                checkinWithComment("6", "#6760 - Rev 6", now.plusDays(6).toDate())));
+                checkinWithComment("6", "#6760 - Rev 6", Dates.from(now.plusDays(6)))));
 
         HttpLocalizedOperationResult result = new HttpLocalizedOperationResult();
         List<MaterialRevision> revisionsBetween = changesetService.revisionsBetween("foo-bar", firstPipeline.getCounter(), lastPipeline.getCounter(), new Username(new CaseInsensitiveString("loser")), result,
                 false);
         assertThat(result.isSuccessful()).isTrue();
         assertThat(revisionsBetween.size()).isEqualTo(1);
-        Modifications actualMods = revisionsBetween.get(0).getModifications();
+        Modifications actualMods = revisionsBetween.getFirst().getModifications();
         assertThat(actualMods.size()).isEqualTo(5);
     }
 
@@ -415,12 +354,12 @@ public class ChangesetServiceIntegrationTest {
 
         List<MaterialRevision> depMaterialRevision = new ArrayList<>();
         dbHelper.addDependencyRevisionModification(depMaterialRevision, dependencyMaterial, upstream2);
-        Modification expectedMod = depMaterialRevision.get(0).getLatestModification();
+        Modification expectedMod = depMaterialRevision.getFirst().getLatestModification();
         MaterialInstance dep = materialRepository.findOrCreateFrom(dependencyMaterial);
         saveRev(expectedMod, dep);
 
         dbHelper.addDependencyRevisionModification(depMaterialRevision, dependencyMaterial, upstream3);
-        saveRev(depMaterialRevision.get(0).getLatestModification(), dep);
+        saveRev(depMaterialRevision.getFirst().getLatestModification(), dep);
 
         List<MaterialRevision> revisionsForDownstream2 = new ArrayList<>();
         dbHelper.addDependencyRevisionModification(revisionsForDownstream2, dependencyMaterial, upstream4);
@@ -428,7 +367,7 @@ public class ChangesetServiceIntegrationTest {
         List<PipelineMaterialRevision> pmrs = materialRepository.findPipelineMaterialRevisions(downstream2.getId());
 
         assertThat(pmrs.size()).isEqualTo(1);
-        assertThat(pmrs.get(0).getActualFromRevisionId()).isEqualTo(expectedMod.getId());
+        assertThat(pmrs.getFirst().getActualFromRevisionId()).isEqualTo(expectedMod.getId());
     }
 
     private void saveRev(final Modification expectedMod, final MaterialInstance dep) {
@@ -443,7 +382,7 @@ public class ChangesetServiceIntegrationTest {
     private void assertPipelineMaterialRevisions(Pipeline upstreamOne) {
         List<PipelineMaterialRevision> pmrs = materialRepository.findPipelineMaterialRevisions(upstreamOne.getId());
         assertThat(pmrs.size()).isEqualTo(1);
-        assertThat(pmrs.get(0).getActualFromRevisionId()).isEqualTo(pmrs.get(0).getFromModification().getId());
+        assertThat(pmrs.getFirst().getActualFromRevisionId()).isEqualTo(pmrs.getFirst().getFromModification().getId());
     }
 
     @Test
@@ -575,7 +514,7 @@ public class ChangesetServiceIntegrationTest {
     }
 
     @Test
-    public void shouldFilterOutMaterialRevisionsThatTheUserIsNotAuthorizedToView() throws Exception {
+    public void shouldFilterOutMaterialRevisionsThatTheUserIsNotAuthorizedToView() {
         configHelper.enableSecurity();
         configHelper.addAdmins("Yogi");
 
@@ -619,7 +558,7 @@ public class ChangesetServiceIntegrationTest {
     }
 
     @Test
-    public void shouldNotFilterOutMaterialRevisionsAtThePointInTheDependencyEvenIfTrackingToolDoesNotMatchWithParent() throws Exception {
+    public void shouldNotFilterOutMaterialRevisionsAtThePointInTheDependencyEvenIfTrackingToolDoesNotMatchWithParent() {
         Username user = new Username(new CaseInsensitiveString("user"));
 
         SvnMaterial svn = MaterialsMother.svnMaterial("http://svn");
@@ -656,6 +595,7 @@ public class ChangesetServiceIntegrationTest {
         assertThat(result.isSuccessful()).isTrue();
     }
 
+    @SuppressWarnings("unused")
     @Test
     public void shouldReturn_SCMMods_AcrossParentStageFailures() {
         PipelineConfig upstreamPipeline = configHelper.addPipeline("upstream", "stage", git.config(), "job");
@@ -701,7 +641,7 @@ public class ChangesetServiceIntegrationTest {
         addRevisionWith2Mods(revisionsForUpstream5, git);
         Pipeline upstreamFive = dbHelper.checkinRevisionsToBuild(new ManualBuild(username), upstreamPipeline, revisionsForUpstream5);
 
-        //Schedule downstream for comparision
+        //Schedule downstream for comparison
         List<MaterialRevision> revisionsForDownstream3 = new ArrayList<>();
         addRevisionWith2Mods(revisionsForDownstream3, hg);
         dbHelper.addDependencyRevisionModification(revisionsForDownstream3, dependencyMaterial, upstreamFive);
@@ -788,7 +728,7 @@ public class ChangesetServiceIntegrationTest {
         addRevisionWith2Mods(revisionsForUpstream4, git);
         Pipeline upstreamFour = dbHelper.checkinRevisionsToBuild(new ManualBuild(username), upstreamPipeline, revisionsForUpstream4);
 
-        //Schedule downstream for comparision
+        //Schedule downstream for comparison
         List<MaterialRevision> revisionsForDownstream2 = new ArrayList<>();
         addRevisionWith2Mods(revisionsForDownstream2, hg);
         dbHelper.addDependencyRevisionModification(revisionsForDownstream2, dependencyMaterial, upstreamFour);
@@ -892,6 +832,7 @@ public class ChangesetServiceIntegrationTest {
         return null;
     }
 
+    @SafeVarargs
     private List<MaterialRevision> groupByMaterial(List<MaterialRevision>... toBeGrouped) {
         MaterialRevisions grouped = new MaterialRevisions();
         for (List<MaterialRevision> materialRevisions : toBeGrouped) {

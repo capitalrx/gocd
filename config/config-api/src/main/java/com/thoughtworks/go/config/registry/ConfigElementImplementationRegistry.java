@@ -38,28 +38,19 @@ public class ConfigElementImplementationRegistry implements ConfigElementRegistr
         this.registry = new ConcurrentHashMap<>();
     }
 
+    @SuppressWarnings("unchecked")
     @Override
     public <T> List<Class<? extends T>> implementersOf(Class<T> type) {
         List<Class<? extends T>> toReturn = new ArrayList<>();
         for (Class<?> impl : registry.get(type)) {
-            //noinspection unchecked
             toReturn.add((Class<? extends T>) impl);
         }
         return toReturn;
     }
 
-    @SafeVarargs
+    @SafeVarargs @SuppressWarnings("varargs")
     public final <T> void registerImplementer(Class<T> configInterface, Class<? extends T>... implementation) {
-        List<Class<?>> set;
-        if (registry.containsKey(configInterface)) {
-            set = registry.get(configInterface);
-        } else {//TODO: concurrency issue -jj (someone sets set before putIfAbsent)
-            List<Class<?>> newSet = Collections.synchronizedList(new ArrayList<>());
-            set = registry.putIfAbsent(configInterface, newSet);
-            if (set == null) {
-                set = newSet;
-            }
-        }
-        set.addAll(Arrays.asList(implementation));
+        registry.computeIfAbsent(configInterface, k -> Collections.synchronizedList(new ArrayList<>()))
+            .addAll(Arrays.asList(implementation));
     }
 }

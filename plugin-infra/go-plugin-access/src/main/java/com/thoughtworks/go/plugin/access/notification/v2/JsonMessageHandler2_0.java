@@ -15,13 +15,11 @@
  */
 package com.thoughtworks.go.plugin.access.notification.v2;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.thoughtworks.go.domain.notificationdata.StageNotificationData;
 import com.thoughtworks.go.plugin.access.notification.DataConverter;
 import com.thoughtworks.go.plugin.access.notification.JsonMessageHandler;
 import com.thoughtworks.go.plugin.api.response.Result;
-import org.apache.commons.lang3.NotImplementedException;
+import com.thoughtworks.go.util.json.JsonHelper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,9 +28,8 @@ import java.util.Map;
 import static java.lang.String.format;
 import static org.apache.commons.lang3.StringUtils.isEmpty;
 
+@SuppressWarnings({"rawtypes", "unchecked"})
 public class JsonMessageHandler2_0 implements JsonMessageHandler {
-
-    private static final Gson GSON = new GsonBuilder().create();
 
     @Override
     public List<String> responseMessageForNotificationsInterestedIn(String responseBody) {
@@ -79,7 +76,7 @@ public class JsonMessageHandler2_0 implements JsonMessageHandler {
         if (data instanceof StageNotificationData) {
             return new StageConverter((StageNotificationData) data);
         }
-        throw new NotImplementedException(String.format("Converter for %s not supported", data.getClass().getCanonicalName()));
+        throw new UnsupportedOperationException(String.format("Converter for %s not supported", data.getClass().getCanonicalName()));
     }
 
     @Override
@@ -88,7 +85,7 @@ public class JsonMessageHandler2_0 implements JsonMessageHandler {
     }
 
     private Map parseResponseToMap(String responseBody) {
-        return (Map) GSON.fromJson(responseBody, Object.class);
+        return (Map) JsonHelper.fromJson(responseBody, Object.class);
     }
 
     Result toResult(String responseBody) {

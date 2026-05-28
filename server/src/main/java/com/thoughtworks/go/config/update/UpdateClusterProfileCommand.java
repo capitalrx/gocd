@@ -36,7 +36,7 @@ public class UpdateClusterProfileCommand extends ClusterProfileCommand {
     }
 
     @Override
-    public void update(CruiseConfig preprocessedConfig) throws Exception {
+    public void update(CruiseConfig preprocessedConfig) {
         ClusterProfile existingClusterProfile = findExistingProfile(preprocessedConfig);
         ClusterProfiles clusterProfiles = getPluginProfiles(preprocessedConfig);
 
@@ -49,7 +49,7 @@ public class UpdateClusterProfileCommand extends ClusterProfileCommand {
         allElasticAgentProfiles.validateTree(new ConfigSaveValidationContext(preprocessedConfig));
         List<ConfigErrors> allErrors = ErrorCollector.getAllErrors(allElasticAgentProfiles);
         if (!allErrors.isEmpty()) {
-            throw new GoConfigInvalidException(preprocessedConfig, allErrors.get(0).firstError());
+            throw new GoConfigInvalidException(preprocessedConfig, allErrors.getFirst().firstError());
         }
 
         return isValidForCreateOrUpdate(preprocessedConfig);

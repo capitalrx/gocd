@@ -15,29 +15,28 @@
  */
 package com.thoughtworks.go.domain.materials.perforce;
 
-import ch.qos.logback.classic.Level;
 import com.thoughtworks.go.domain.materials.Modification;
 import com.thoughtworks.go.domain.materials.ModifiedAction;
 import com.thoughtworks.go.domain.materials.ModifiedFile;
 import com.thoughtworks.go.util.LogFixture;
 import com.thoughtworks.go.util.command.ConsoleResult;
-import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.core.io.ClassPathResource;
+import org.slf4j.event.Level;
 
 import java.io.IOException;
-import java.io.StringWriter;
-import java.nio.charset.Charset;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import static com.thoughtworks.go.util.LogFixture.logFixtureFor;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -60,11 +59,11 @@ class P4OutputParserTest {
     }
 
     @Test
-    void shouldThrowExceptionIfP4ReturnDifferentDateFormatWhenCannotParseFistLineOfP4Describe() {
+    void shouldThrowExceptionIfP4ReturnDifferentDateFormatWhenCannotParseFirstLineOfP4Describe() {
         String output = "Change 2 on 08/08/19 by cceuser@connect4 'some modification message'";
         Modification modification = new Modification();
         try {
-            parser.parseFistline(modification, output, new ConsoleResult(0, new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>()));
+            parser.parseFirstLine(modification, output, new ConsoleResult(0, new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>()));
         } catch (P4OutputParseException e) {
             assertThat(e.getMessage()).contains("Could not parse P4 describe:");
 
@@ -105,12 +104,13 @@ class P4OutputParserTest {
      */
     @Test
     void shouldParseChangesWithLotsOfFilesWithoutError() throws IOException, P4OutputParseException {
-        final StringWriter writer = new StringWriter();
-        IOUtils.copy(new ClassPathResource("/BIG_P4_OUTPUT.txt").getInputStream(), writer, Charset.defaultCharset());
-        String output = writer.toString();
+        String output ;
+        try (InputStream resource = Objects.requireNonNull(getClass().getResourceAsStream("/BIG_P4_OUTPUT.txt"))) {
+            output = new String(resource.readAllBytes(), StandardCharsets.UTF_8);
+        }
         Modification modification = parser.modificationFromDescription(output, new ConsoleResult(0, new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>()));
         assertThat(modification.getModifiedFiles().size()).isEqualTo(1304);
-        assertThat(modification.getModifiedFiles().get(0).getFileName()).isEqualTo("Internal Projects/ABC/Customers3/ABC/RIP/SomeProject/data/main/config/lib/java/AdvJDBCColumnHandler.jar");
+        assertThat(modification.getModifiedFiles().getFirst().getFileName()).isEqualTo("Internal Projects/ABC/Customers3/ABC/RIP/SomeProject/data/main/config/lib/java/AdvJDBCColumnHandler.jar");
     }
 
 
@@ -195,7 +195,7 @@ class P4OutputParserTest {
                         ... //another_depot/1.txt#6 edit""";
 
         Modification modification = parser.modificationFromDescription(description, new ConsoleResult(0, new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>()));
-        assertThat(modification.getComment()).isEqualTo("");
+        assertThat(modification.getComment()).isEmpty();
     }
 
     private static final String BUG_2503_OUTPUT = """
@@ -252,7 +252,7 @@ class P4OutputParserTest {
                         Change 539901 on 2008/09/24 by anil@anil-box-1 'Added all columns of AA_TASK to'
                         """;
 
-        when(p4Client.describe(any(Long.class))).thenReturn("""
+        when(p4Client.describe(anyLong())).thenReturn("""
                 Change 539921 by abc@SomeRefinery_abc_sa1-sgr-xyz-001 on 2008/09/24 12:10:00
 
                 \tmore work in progress on ABC unit test
@@ -271,7 +271,7 @@ class P4OutputParserTest {
                     + "by abc@SomeRefinery_abc_sa1-sgr-xyz-001 'more work in progress on MDC un'\n";
             final String description = "Change that I cannot parse :-(\n";
 
-            when(p4Client.describe(any(Long.class))).thenReturn(description);
+            when(p4Client.describe(anyLong())).thenReturn(description);
 
             List<Modification> modifications = parser.modifications(new ConsoleResult(0, List.of(output.split("\n")), new ArrayList<>(), new ArrayList<>(), new ArrayList<>()));
             assertThat(modifications.size()).isEqualTo(0);

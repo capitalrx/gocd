@@ -31,9 +31,9 @@ import com.thoughtworks.go.server.domain.PipelineScheduleOptions;
 import com.thoughtworks.go.server.service.*;
 import com.thoughtworks.go.server.service.result.HttpLocalizedOperationResult;
 import com.thoughtworks.go.server.service.result.HttpOperationResult;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import spark.Request;
@@ -41,6 +41,7 @@ import spark.Response;
 
 import java.io.IOException;
 
+import static org.apache.commons.lang3.StringUtils.isBlank;
 import static spark.Spark.*;
 
 @Component
@@ -69,7 +70,7 @@ public class PipelineOperationsControllerV1 extends ApiController implements Spa
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerPath(), () -> {
             before("", mimeType, this::setContentType);
             before("/*", mimeType, this::setContentType);
@@ -138,13 +139,13 @@ public class PipelineOperationsControllerV1 extends ApiController implements Spa
         HttpOperationResult result = new HttpOperationResult();
         PipelineStatusModel pipelineStatus = pipelineHistoryService.getPipelineStatus(pipelineName, currentUsernameString(), result);
         if (result.canContinue()) {
-            return writerForTopLevelObject(request, response, (outputWriter) -> PipelineStatusModelRepresenter.toJSON(outputWriter, pipelineStatus));
+            return writerForTopLevelObject(request, response, outputWriter -> PipelineStatusModelRepresenter.toJSON(outputWriter, pipelineStatus));
         }
         return renderHTTPOperationResult(result, request, response);
     }
 
     private PipelineScheduleOptions getScheduleOptions(Request req) {
-        if (StringUtils.isBlank(req.body())) {
+        if (isBlank(req.body())) {
             return new PipelineScheduleOptions();
         }
         GsonTransformer gsonTransformer = GsonTransformer.getInstance();

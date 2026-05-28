@@ -58,9 +58,7 @@ public class PluggableTaskTest {
         PluggableTask task = new PluggableTask(pluginConfiguration, configuration);
 
         Map<String, Map<String, String>> configMap = task.configAsMap();
-        assertThat(configMap.keySet().size()).isEqualTo(keys.size());
-        assertThat(configMap.values().size()).isEqualTo(values.size());
-        assertThat(configMap.keySet().containsAll(keys)).isTrue();
+        assertThat(configMap).containsOnlyKeys(keys);
         for (int i = 0; i < keys.size(); i++) {
             assertThat(configMap.get(keys.get(i)).get(PluggableTask.VALUE_KEY)).isEqualTo(values.get(i));
         }
@@ -92,7 +90,7 @@ public class PluggableTaskTest {
     }
 
     @Test
-    public void taskTypeShouldBeSanitizedToHaveNoSpecialCharacters() throws Exception {
+    public void taskTypeShouldBeSanitizedToHaveNoSpecialCharacters() {
         assertThat(new PluggableTask(new PluginConfiguration("abc.def", "1"), new Configuration()).getTaskType()).isEqualTo("pluggable_task_abc_def");
         assertThat(new PluggableTask(new PluginConfiguration("abc_def", "1"), new Configuration()).getTaskType()).isEqualTo("pluggable_task_abc_def");
         assertThat(new PluggableTask(new PluginConfiguration("abcdef", "1"), new Configuration()).getTaskType()).isEqualTo("pluggable_task_abcdef");
@@ -103,7 +101,7 @@ public class PluggableTaskTest {
     }
 
     @Test
-    public void shouldPopulatePropertiesForDisplay() throws Exception {
+    public void shouldPopulatePropertiesForDisplay() {
         Configuration configuration = new Configuration(
                 ConfigurationPropertyMother.create("KEY1", false, "value1"),
                 ConfigurationPropertyMother.create("Key2", false, "value2"),
@@ -127,7 +125,7 @@ public class PluggableTaskTest {
     }
 
     @Test
-    public void shouldPopulatePropertiesForDisplayRetainingOrderAndDisplayNameIfConfigured() throws Exception {
+    public void shouldPopulatePropertiesForDisplayRetainingOrderAndDisplayNameIfConfigured() {
         Task taskDetails = mock(Task.class);
         TaskConfig taskConfig = new TaskConfig();
         addProperty(taskConfig, "KEY2", "Key 2", 1);
@@ -156,7 +154,7 @@ public class PluggableTaskTest {
     }
 
     @Test
-    public void shouldGetOnlyConfiguredPropertiesIfACertainPropertyDefinedByPluginIsNotConfiguredByUser() throws Exception {
+    public void shouldGetOnlyConfiguredPropertiesIfACertainPropertyDefinedByPluginIsNotConfiguredByUser() {
         Task taskDetails = mock(Task.class);
         TaskConfig taskConfig = new TaskConfig();
         addProperty(taskConfig, "KEY2", "Key 2", 1);
@@ -189,7 +187,7 @@ public class PluggableTaskTest {
     }
 
     @Test
-    public void shouldPopulateItselfFromConfigAttributesMap() throws Exception {
+    public void shouldPopulateItselfFromConfigAttributesMap() {
         TaskPreference taskPreference = mock(TaskPreference.class);
         Configuration configuration = new Configuration(ConfigurationPropertyMother.create("KEY1"), ConfigurationPropertyMother.create("Key2"));
         PluggableTaskConfigStore.store().setPreferenceFor("abc.def", taskPreference);
@@ -212,7 +210,7 @@ public class PluggableTaskTest {
     }
 
     @Test
-    public void shouldHandleSecureConfigurations() throws Exception {
+    public void shouldHandleSecureConfigurations() {
         TaskPreference taskPreference = mock(TaskPreference.class);
         Configuration configuration = new Configuration();
         PluggableTaskConfigStore.store().setPreferenceFor("abc.def", taskPreference);
@@ -228,12 +226,12 @@ public class PluggableTaskTest {
         task.setTaskConfigAttributes(attributeMap);
 
         assertThat(task.getConfiguration().size()).isEqualTo(1);
-        assertTrue(task.getConfiguration().first().isSecure());
-        assertThat(task.getConfiguration().first().getValue()).isEqualTo("value1");
+        assertTrue(task.getConfiguration().getFirst().isSecure());
+        assertThat(task.getConfiguration().getFirst().getValue()).isEqualTo("value1");
     }
 
     @Test
-    public void shouldNotOverwriteValuesIfTheyAreNotAvailableInConfigAttributesMap() throws Exception {
+    public void shouldNotOverwriteValuesIfTheyAreNotAvailableInConfigAttributesMap() {
         TaskPreference taskPreference = mock(TaskPreference.class);
         Configuration configuration = new Configuration(ConfigurationPropertyMother.create("KEY1"), ConfigurationPropertyMother.create("Key2"));
         PluggableTaskConfigStore.store().setPreferenceFor("abc.def", taskPreference);
@@ -256,7 +254,7 @@ public class PluggableTaskTest {
     }
 
     @Test
-    public void shouldIgnoreKeysPresentInConfigAttributesMapButNotPresentInConfigStore() throws Exception {
+    public void shouldIgnoreKeysPresentInConfigAttributesMapButNotPresentInConfigStore() {
         TaskPreference taskPreference = mock(TaskPreference.class);
         Configuration configuration = new Configuration(ConfigurationPropertyMother.create("KEY1"));
         PluggableTaskConfigStore.store().setPreferenceFor("abc.def", taskPreference);
@@ -277,7 +275,7 @@ public class PluggableTaskTest {
     }
 
     @Test
-    public void shouldAddPropertyComingFromAttributesMapIfPresentInConfigStoreEvenIfItISNotPresentInCurrentConfiguration() throws Exception {
+    public void shouldAddPropertyComingFromAttributesMapIfPresentInConfigStoreEvenIfItISNotPresentInCurrentConfiguration() {
         TaskPreference taskPreference = mock(TaskPreference.class);
         Configuration configuration = new Configuration(ConfigurationPropertyMother.create("KEY1"));
         PluggableTaskConfigStore.store().setPreferenceFor("abc.def", taskPreference);
@@ -341,7 +339,7 @@ public class PluggableTaskTest {
 
         pluggableTask.isValid();
 
-        assertThat(pluggableTask.errors().get("pluggable_task").get(0)).isEqualTo("Could not find plugin for given pluggable id:[does_not_exist].");
+        assertThat(pluggableTask.errors().get("pluggable_task").getFirst()).isEqualTo("Could not find plugin for given pluggable id:[does_not_exist].");
     }
 
     @Test
@@ -402,7 +400,7 @@ public class PluggableTaskTest {
         when(pluggableTask.onCancelConfig.validateTree(null)).thenReturn(true);
 
         assertFalse(pluggableTask.validateTree(null));
-        assertThat(pluggableTask.errors().get("onCancelConfig").get(0)).isEqualTo("Cannot nest 'oncancel' within a cancel task");
+        assertThat(pluggableTask.errors().get("onCancelConfig").getFirst()).isEqualTo("Cannot nest 'oncancel' within a cancel task");
     }
 
     @Test
@@ -425,7 +423,7 @@ public class PluggableTaskTest {
     }
 
     @Test
-    public void postConstructShouldHandleSecureConfigurationForConfigurationProperties() throws Exception {
+    public void postConstructShouldHandleSecureConfigurationForConfigurationProperties() {
         TaskPreference taskPreference = mock(TaskPreference.class);
         ConfigurationProperty configurationProperty = ConfigurationPropertyMother.create("KEY1");
         Configuration configuration = new Configuration(configurationProperty);
@@ -444,7 +442,7 @@ public class PluggableTaskTest {
     }
 
     @Test
-    public void postConstructShouldDoNothingForPluggableTaskWithoutCorrespondingPlugin() throws Exception {
+    public void postConstructShouldDoNothingForPluggableTaskWithoutCorrespondingPlugin() {
         ConfigurationProperty configurationProperty = ConfigurationPropertyMother.create("KEY1");
         Configuration configuration = new Configuration(configurationProperty);
 
@@ -457,7 +455,7 @@ public class PluggableTaskTest {
     }
 
     @Test
-    public void postConstructShouldDoNothingForAInvalidConfigurationProperty() throws Exception {
+    public void postConstructShouldDoNothingForAInvalidConfigurationProperty() {
         TaskPreference taskPreference = mock(TaskPreference.class);
         ConfigurationProperty configurationProperty = ConfigurationPropertyMother.create("KEY1");
         Configuration configuration = new Configuration(configurationProperty);

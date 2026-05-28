@@ -17,14 +17,23 @@
 description = 'GoCD Utils'
 
 dependencies {
-  implementation project(path: ':base', configuration: 'runtimeElements')
-  api project.deps.springContext
+  implementation project(':base')
+  implementation project.deps.springContext
+  if (project.deps.springContext) {
+    runtimeOnly project.deps.slf4jJcl // Allow commons-logging replacement
+  }
   api project.deps.gson
-  implementation project.deps.cloning
-  api project.deps.jdom
-  testImplementation project(path: ':test:test-utils', configuration: 'runtimeElements')
+  implementation project.deps.commonsIO
+  api project.deps.cloning
+  implementation project.deps.jdom
+  implementation project.deps.slf4jApi
+
+  testImplementation(testFixtures(project(':test:test-utils')))
   testImplementation project.deps.junit5Api
   testRuntimeOnly project.deps.junit5Engine
-  testImplementation project.deps.junit5Params
+  testRuntimeOnly project.deps.junit5PlatformLauncher
   testImplementation project.deps.assertJ
+  testImplementation project.deps.mockitoCore
+
+  testImplementation project.deps.awaitility
 }

@@ -16,7 +16,6 @@
 package com.thoughtworks.go.server.controller;
 
 import com.thoughtworks.go.ClearSingleton;
-import com.thoughtworks.go.config.ConfigCache;
 import com.thoughtworks.go.config.GoConfigDao;
 import com.thoughtworks.go.config.GoFileConfigDataSource;
 import com.thoughtworks.go.config.MagicalGoConfigXmlWriter;
@@ -37,8 +36,8 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import java.io.ByteArrayOutputStream;
 
 import static com.thoughtworks.go.config.exceptions.ConfigFileHasChangedException.CONFIG_CHANGED_PLEASE_REFRESH;
-import static javax.servlet.http.HttpServletResponse.SC_CONFLICT;
-import static javax.servlet.http.HttpServletResponse.SC_OK;
+import static java.net.HttpURLConnection.HTTP_CONFLICT;
+import static java.net.HttpURLConnection.HTTP_OK;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @ExtendWith(ClearSingleton.class)
@@ -54,7 +53,7 @@ public class GoConfigAdministrationControllerIntegrationTest {
     @Autowired private GoConfigDao goConfigDao;
     @Autowired private GoFileConfigDataSource dataSource;
     @Autowired private ConfigElementImplementationRegistry registry;
-    private static final GoConfigFileHelper configHelper = new GoConfigFileHelper();
+    private final GoConfigFileHelper configHelper = new GoConfigFileHelper();
     private MockHttpServletResponse response;
 
     @BeforeEach
@@ -69,7 +68,7 @@ public class GoConfigAdministrationControllerIntegrationTest {
     }
 
     @AfterEach
-    public void teardown() throws Exception {
+    public void teardown() {
         configHelper.onTearDown();
     }
 
@@ -79,9 +78,9 @@ public class GoConfigAdministrationControllerIntegrationTest {
 
         controller.getCurrentConfigXml(null, response);
         ByteArrayOutputStream os = new ByteArrayOutputStream();
-        new MagicalGoConfigXmlWriter(new ConfigCache(), registry).write(goConfigDao.loadForEditing(), os, true);
-        assertValidContentAndStatus(SC_OK, "text/xml", os.toString());
-        assertThat(response.getHeader(XmlAction.X_CRUISE_CONFIG_MD5)).isEqualTo(goConfigDao.md5OfConfigFile());
+        new MagicalGoConfigXmlWriter(registry).write(goConfigDao.loadForEditing(), os, true);
+        assertValidContentAndStatus(HTTP_OK, "text/xml", os.toString());
+        assertThat(response.getHeader(XmlAction.X_CRUISE_CONFIG_MD5)).isEqualTo(configHelper.currentConfig().getMd5());
     }
 
     @Test
@@ -90,9 +89,9 @@ public class GoConfigAdministrationControllerIntegrationTest {
 
         controller.getCurrentConfigXml("crapy_md5", response);
         ByteArrayOutputStream os = new ByteArrayOutputStream();
-        new MagicalGoConfigXmlWriter(new ConfigCache(), ConfigElementImplementationRegistryMother.withNoPlugins()).write(goConfigDao.loadForEditing(), os, true);
-        assertValidContentAndStatus(SC_CONFLICT, "text/plain; charset=utf-8", CONFIG_CHANGED_PLEASE_REFRESH);
-        assertThat(response.getHeader(XmlAction.X_CRUISE_CONFIG_MD5)).isEqualTo(goConfigDao.md5OfConfigFile());
+        new MagicalGoConfigXmlWriter(ConfigElementImplementationRegistryMother.withNoPlugins()).write(goConfigDao.loadForEditing(), os, true);
+        assertValidContentAndStatus(HTTP_CONFLICT, "text/plain; charset=utf-8", CONFIG_CHANGED_PLEASE_REFRESH);
+        assertThat(response.getHeader(XmlAction.X_CRUISE_CONFIG_MD5)).isEqualTo(configHelper.currentConfig().getMd5());
     }
 
     private void assertValidContentAndStatus(int status, String contentType, String content) throws Exception {

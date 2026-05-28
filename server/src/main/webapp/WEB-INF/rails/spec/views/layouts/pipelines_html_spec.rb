@@ -25,13 +25,13 @@ describe "layouts/pipelines.html.erb" do
     @layout_name = 'layouts/pipelines'
     @user = Username.new(CaseInsensitiveString.new("blah-name"), "blah diaply name")
     assign(:user, @user)
-    now = org.joda.time.DateTime.new
-    @stages = PipelineHistoryMother.stagePerJob("stage", [PipelineHistoryMother.job(JobState::Completed, JobResult::Cancelled, now.toDate()),
-                                                          PipelineHistoryMother.job(JobState::Completed, JobResult::Cancelled, now.plusDays(1).toDate())])
+    now = ZonedDateTime.now
+    @stages = PipelineHistoryMother.stagePerJob("stage", [PipelineHistoryMother.job(JobState::Completed, JobResult::Cancelled, now.to_instant),
+                                                          PipelineHistoryMother.job(JobState::Completed, JobResult::Cancelled, now.plusDays(1).to_instant)])
 
-    @stages.get(0).setId(12)
-    @stages.get(1).setId(13)
-    @stages.get(0).setOperatePermission(true)
+    @stages.getFirst().setId(12)
+    @stages.getFirst().setOperatePermission(true)
+    @stages.getLast().setId(13)
 
     @stage_history_page = assigns[:stage_history_page] = last_stage_history_page(1)
 
@@ -43,7 +43,6 @@ describe "layouts/pipelines.html.erb" do
     params[:pipeline_name] = "cruise"
     params[:pipeline_counter] = "1"
     @request.path_parameters.reverse_merge!(params)
-    @feed_api_url = "/api/pipelines/pipeline-name/stages.xml"
     allow(view).to receive(:can_view_admin_page?).and_return(true)
     view.extend PipelinesHelper
     view.extend ApplicationHelper
@@ -117,11 +116,6 @@ describe "layouts/pipelines.html.erb" do
       expect(response.body).to have_selector(".entity_status_wrapper .entity_title .last h1", :text => "stage-0")
     end
 
-    it "should show the rss feed link" do
-      render :inline => '<div>content</div>', :layout => @layout_name
-      expect(response.body).to have_selector("a[href='/api/pipelines/pipeline-name/stages.xml'] .feed")
-    end
-
     it "should display stage links" do
       params[:stage_name] = "stage-1"
       render :inline => '<div>content</div>', :layout => @layout_name
@@ -152,7 +146,7 @@ describe "layouts/pipelines.html.erb" do
 
     describe "run action" do
       before do
-        @stage_0 = @stages.get(0)
+        @stage_0 = @stages.getFirst()
         @stage_0.setCanRun(true)
 
         @stage_1 = @stages.get(1)
@@ -185,8 +179,8 @@ describe "layouts/pipelines.html.erb" do
 
     describe "cancel action" do
       before do
-        @stage_0 = @stages.get(0)
-        @stage_0.getBuildHistory().get(0).setState(JobState::Building)
+        @stage_0 = @stages.getFirst()
+        @stage_0.getBuildHistory().getFirst().setState(JobState::Building)
 
         @stage_1 = @stages.get(1)
         @stage_1.setCanRun(false)

@@ -20,6 +20,7 @@ import org.quartz.CronExpression;
 
 import java.text.ParseException;
 import java.util.Map;
+import java.util.Objects;
 
 
 /**
@@ -27,8 +28,10 @@ import java.util.Map;
  */
 @ConfigTag("timer")
 public class TimerConfig implements Validatable {
-    @ConfigAttribute(value = "onlyOnChanges", optional = true, allowNull = true) private Boolean onlyOnChanges = false;
-    @ConfigValue private String timerSpec;
+    @ConfigAttribute(value = "onlyOnChanges", optional = true, allowNull = true)
+    private Boolean onlyOnChanges = false;
+    @ConfigValue
+    private String timerSpec;
 
     public static final String TIMER_SPEC = "timerSpec";
     public static final String TIMER_ONLY_ON_CHANGES = "onlyOnChanges";
@@ -45,8 +48,9 @@ public class TimerConfig implements Validatable {
     public String getTimerSpec() {
         return timerSpec;
     }
-    public void setTimerSpec(String timerSpec){
-        this.timerSpec=timerSpec;
+
+    public void setTimerSpec(String timerSpec) {
+        this.timerSpec = timerSpec;
     }
 
     public boolean shouldTriggerOnlyOnChanges() {
@@ -54,20 +58,21 @@ public class TimerConfig implements Validatable {
     }
 
     //Only for Rails
-    public boolean getOnlyOnChanges(){
+    public boolean getOnlyOnChanges() {
         return onlyOnChanges;
     }
-    public void setOnlyOnChanges(boolean onlyOnChanges){
+
+    public void setOnlyOnChanges(boolean onlyOnChanges) {
         this.onlyOnChanges = onlyOnChanges;
     }
 
     public static TimerConfig createTimer(Object attributes) {
-        Map timerConfigMap = (Map) attributes;
-        String timerSpec = (String) timerConfigMap.get(TIMER_SPEC);
+        @SuppressWarnings("unchecked") Map<String, String> timerConfigMap = (Map<String, String>) attributes;
+        String timerSpec = timerConfigMap.get(TIMER_SPEC);
         if (timerSpec.isEmpty()) {
             return null;
         }
-        String onlyOnChanges = (String) timerConfigMap.get(TIMER_ONLY_ON_CHANGES);
+        String onlyOnChanges = timerConfigMap.get(TIMER_ONLY_ON_CHANGES);
         return new TimerConfig(timerSpec, "1".equals(onlyOnChanges));
     }
 
@@ -110,11 +115,7 @@ public class TimerConfig implements Validatable {
 
         TimerConfig that = (TimerConfig) o;
 
-        if (timerSpec != null ? !timerSpec.equals(that.timerSpec) : that.timerSpec != null) {
-            return false;
-        }
-
-        return true;
+        return Objects.equals(timerSpec, that.timerSpec);
     }
 
     @Override

@@ -25,24 +25,25 @@ import com.thoughtworks.go.config.CaseInsensitiveString;
 import com.thoughtworks.go.config.CruiseConfig;
 import com.thoughtworks.go.server.presentation.FetchArtifactViewHelper;
 import com.thoughtworks.go.server.service.GoConfigService;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
 import com.thoughtworks.go.util.SystemEnvironment;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import spark.Request;
 import spark.Response;
 
+import static org.apache.commons.lang3.StringUtils.isNotBlank;
 import static spark.Spark.*;
 
 @Component
 public class InternalDependencyPipelinesControllerV1 extends ApiController implements SparkSpringController {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().serializeNulls().create();
 
     private final ApiAuthenticationHelper apiAuthenticationHelper;
     private final SystemEnvironment systemEnvironment;
     private final GoConfigService goConfigService;
-    private final Gson gson = new GsonBuilder().setPrettyPrinting().serializeNulls().create();
 
     @Autowired
     public InternalDependencyPipelinesControllerV1(ApiAuthenticationHelper apiAuthenticationHelper,
@@ -60,7 +61,7 @@ public class InternalDependencyPipelinesControllerV1 extends ApiController imple
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before("", mimeType, this::setContentType);
             before("/*", mimeType, this::setContentType);
@@ -79,10 +80,10 @@ public class InternalDependencyPipelinesControllerV1 extends ApiController imple
         String stageName = request.params("stage_name");
 
         CruiseConfig config = goConfigService.getMergedConfigForEditing();
-        FetchArtifactViewHelper helper = new FetchArtifactViewHelper(systemEnvironment, config, new CaseInsensitiveString(pipelineName), new CaseInsensitiveString(stageName), StringUtils.isNotBlank(request.queryParams("template")));
+        FetchArtifactViewHelper helper = new FetchArtifactViewHelper(systemEnvironment, config, new CaseInsensitiveString(pipelineName), new CaseInsensitiveString(stageName), isNotBlank(request.queryParams("template")));
 
         response.type("application/json");
-        return gson.toJson(helper.autosuggestMap());
+        return GSON.toJson(helper.autosuggestMap());
     }
 
 }

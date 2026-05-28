@@ -24,7 +24,6 @@ import org.jdom2.Element;
 import org.jdom2.JDOMException;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -94,7 +93,7 @@ public class UniqueOnCancelValidatorTest {
     }
 
     @Test
-    public void shouldFailWithExceptionWhenThereIsMoreThanOneOnCancelTasksForABuiltInTask() throws Exception {
+    public void shouldFailWithExceptionWhenThereIsMoreThanOneOnCancelTasksForABuiltInTask() {
         ConfigElementImplementationRegistry registry = mock(ConfigElementImplementationRegistry.class);
         when(registry.implementersOf(Task.class)).thenReturn(tasks(ExecTask.class));
 
@@ -205,7 +204,7 @@ public class UniqueOnCancelValidatorTest {
     }
 
     @Test
-    public void shouldFailWithExceptionWhenThereIsMoreThanOneOnCancelTasksForAPluginInTask() throws Exception {
+    public void shouldFailWithExceptionWhenThereIsMoreThanOneOnCancelTasksForAPluginInTask() {
         ConfigElementImplementationRegistry registry = mock(ConfigElementImplementationRegistry.class);
         when(registry.implementersOf(Task.class)).thenReturn(tasks(ExecTask.class, PluggableTask.class));
 
@@ -249,13 +248,14 @@ public class UniqueOnCancelValidatorTest {
         }
     }
 
+    @SafeVarargs @SuppressWarnings("varargs")
     private List<Class<? extends Task>> tasks(Class<? extends Task>... taskClasses) {
         List<Class<? extends Task>> tasks = new ArrayList<>();
         Collections.addAll(tasks, taskClasses);
         return tasks;
     }
 
-    private Element elementFor(String content) throws JDOMException, IOException {
+    private Element elementFor(String content) throws JDOMException {
         return XmlUtils.buildXmlDocument(content).getRootElement();
     }
 }

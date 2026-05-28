@@ -82,7 +82,7 @@ class DependencyMaterialTest {
     }
 
     @Test
-    void shouldBeUniqueBasedOnpipelineAndStageName() throws Exception {
+    void shouldBeUniqueBasedOnpipelineAndStageName() {
         DependencyMaterial material1 = new DependencyMaterial(new CaseInsensitiveString("pipeline1"), new CaseInsensitiveString("stage1"));
         Map<String, Object> map = new HashMap<>();
         material1.appendCriteria(map);
@@ -92,19 +92,19 @@ class DependencyMaterialTest {
     }
 
     @Test
-    void shouldUsePipelineNameAsMaterialNameIfItIsNotSet() throws Exception {
+    void shouldUsePipelineNameAsMaterialNameIfItIsNotSet() {
         assertThat(new DependencyMaterial(new CaseInsensitiveString("pipeline1"), new CaseInsensitiveString("stage1")).getName()).isEqualTo(new CaseInsensitiveString("pipeline1"));
     }
 
     @Test
-    void shouldUseMaterialNameAsMaterialNameIfItIsSet() throws Exception {
+    void shouldUseMaterialNameAsMaterialNameIfItIsSet() {
         DependencyMaterial material = new DependencyMaterial(new CaseInsensitiveString("pipeline1"), new CaseInsensitiveString("stage1"));
         material.setName(new CaseInsensitiveString("my-material-name"));
         assertThat(material.getName()).isEqualTo(new CaseInsensitiveString("my-material-name"));
     }
 
     @Test
-    void shouldGenerateSqlCriteriaMapInSpecificOrder() throws Exception {
+    void shouldGenerateSqlCriteriaMapInSpecificOrder() {
         Map<String, Object> map = dependencyMaterial.getSqlCriteria();
         assertThat(map.size()).isEqualTo(3);
         Iterator<Map.Entry<String, Object>> iter = map.entrySet().iterator();
@@ -114,7 +114,7 @@ class DependencyMaterialTest {
     }
 
     @Test
-    void equalsImplementation() throws Exception {
+    void equalsImplementation() {
         DependencyMaterial one = new DependencyMaterial(new CaseInsensitiveString("pipelineName"), new CaseInsensitiveString("stage"));
         DependencyMaterial two = new DependencyMaterial(new CaseInsensitiveString("pipelineName"), new CaseInsensitiveString("stage"));
         two.setName(new CaseInsensitiveString("other-name-that-should-be-ignored-in-equals-comparison"));
@@ -125,7 +125,7 @@ class DependencyMaterialTest {
     }
 
     @Test
-    void hashCodeImplementation() throws Exception {
+    void hashCodeImplementation() {
         DependencyMaterial one = new DependencyMaterial(new CaseInsensitiveString("pipelineName"), new CaseInsensitiveString("stage"));
         DependencyMaterial two = new DependencyMaterial(new CaseInsensitiveString("pipelineName"), new CaseInsensitiveString("stage"));
         two.setName(new CaseInsensitiveString("other-name-that-should-be-ignored-in-hashcode-generation"));
@@ -136,20 +136,20 @@ class DependencyMaterialTest {
     }
 
     @Test
-    void shouldReturnUpstreamPipelineNameAsDisplayNameIfMaterialNameIsNotDefined() throws Exception {
+    void shouldReturnUpstreamPipelineNameAsDisplayNameIfMaterialNameIsNotDefined() {
         DependencyMaterial material = new DependencyMaterial(new CaseInsensitiveString("upstream"), new CaseInsensitiveString("first"));
         assertThat(material.getDisplayName()).isEqualTo("upstream");
     }
 
     @Test
-    void shouldReturnMaterialNameIfDefined() throws Exception {
+    void shouldReturnMaterialNameIfDefined() {
         DependencyMaterial material = new DependencyMaterial(new CaseInsensitiveString("upstream"), new CaseInsensitiveString("first"));
         material.setName(new CaseInsensitiveString("my_name"));
         assertThat(material.getDisplayName()).isEqualTo("my_name");
     }
 
     @Test
-    void shouldNotTruncateshortRevision() throws Exception {
+    void shouldNotTruncateshortRevision() {
         Material material = new DependencyMaterial(new CaseInsensitiveString("upstream"), new CaseInsensitiveString("first"));
         assertThat(material.getShortRevision("pipeline-name/1/stage-name/5")).isEqualTo("pipeline-name/1/stage-name/5");
     }
@@ -213,7 +213,7 @@ class DependencyMaterialTest {
         PipelineConfig pipeline = new PipelineConfig(new CaseInsensitiveString("p"), new MaterialConfigs());
         pipeline.setOrigin(null);
         dependencyMaterialConfig.validateTree(PipelineConfigSaveValidationContext.forChain(true, "group", new BasicCruiseConfig(), pipeline));
-        assertThat(dependencyMaterialConfig.errors().on(DependencyMaterialConfig.PIPELINE_STAGE_NAME)).isEqualTo("Pipeline with name 'upstream_pipeline' does not exist, it is defined as a dependency for pipeline 'p' (cruise-config.xml)");
+        assertThat(dependencyMaterialConfig.errors().firstErrorOn(DependencyMaterialConfig.PIPELINE_STAGE_NAME)).isEqualTo("Pipeline with name 'upstream_pipeline' does not exist, it is defined as a dependency for pipeline 'p' (cruise-config.xml)");
     }
 
     @Test
@@ -223,19 +223,19 @@ class DependencyMaterialTest {
         PipelineConfig pipeline = new PipelineConfig(new CaseInsensitiveString("downstream"), new MaterialConfigs());
         pipeline.setOrigin(null);
         dependencyMaterialConfig.validateTree(PipelineConfigSaveValidationContext.forChain(true, "group", cruiseConfig, pipeline));
-        assertThat(dependencyMaterialConfig.errors().on(DependencyMaterialConfig.PIPELINE_STAGE_NAME)).isEqualTo("Stage with name 'does_not_exist' does not exist on pipeline 'upstream_pipeline', it is being referred to from pipeline 'downstream' (cruise-config.xml)");
+        assertThat(dependencyMaterialConfig.errors().firstErrorOn(DependencyMaterialConfig.PIPELINE_STAGE_NAME)).isEqualTo("Stage with name 'does_not_exist' does not exist on pipeline 'upstream_pipeline', it is being referred to from pipeline 'downstream' (cruise-config.xml)");
     }
 
 
     private void assertAttributes(Map<String, Object> attributes) {
         assertThat(attributes.get("type")).isEqualTo("pipeline");
-        Map<String, Object> configuration = (Map<String, Object>) attributes.get("pipeline-configuration");
+        @SuppressWarnings("unchecked") Map<String, Object> configuration = (Map<String, Object>) attributes.get("pipeline-configuration");
         assertThat(configuration.get("pipeline-name")).isEqualTo("pipeline-name");
         assertThat(configuration.get("stage-name")).isEqualTo("stage-name");
     }
 
     @Test
-    void shouldReturnFalseForDependencyMaterial_supportsDestinationFolder() throws Exception {
+    void shouldReturnFalseForDependencyMaterial_supportsDestinationFolder() {
         DependencyMaterial material = new DependencyMaterial();
         assertThat(material.supportsDestinationFolder()).isFalse();
     }

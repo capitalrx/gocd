@@ -16,7 +16,6 @@
 package com.thoughtworks.go.serverhealth;
 
 
-import com.google.common.collect.Sets;
 import com.thoughtworks.go.config.*;
 import com.thoughtworks.go.config.materials.MaterialConfigs;
 import com.thoughtworks.go.config.materials.mercurial.HgMaterial;
@@ -28,11 +27,12 @@ import com.thoughtworks.go.helper.PipelineConfigMother;
 import com.thoughtworks.go.util.SystemTimeClock;
 import com.thoughtworks.go.util.TestingClock;
 import com.thoughtworks.go.util.Timeout;
-import org.joda.time.DateTime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Set;
 
 import static com.thoughtworks.go.serverhealth.HealthStateScope.*;
@@ -52,7 +52,7 @@ public class ServerHealthServiceTest {
 
 
     @BeforeEach
-    public void setUp() throws Exception {
+    public void setUp() {
         serverHealthService = new ServerHealthService();
         globalId = HealthStateType.general(GLOBAL);
         pipelineId = HealthStateType.general(forPipeline(PIPELINE_NAME));
@@ -67,7 +67,7 @@ public class ServerHealthServiceTest {
 
     @Test
     public void shouldRemoveExpiredLogMessages() {
-        testingClock.setTime(new DateTime(2002,10,10,10,10,10,10));
+        testingClock.setTime(LocalDateTime.of(2002,10,10,10,10,10,10).toInstant(ZoneOffset.UTC));
         ServerHealthState expiresInNinetySecs = warning("hg-message1", "description", HealthStateType.databaseDiskFull(), Timeout.NINETY_SECONDS);
         ServerHealthState expiresInThreeMinutes = warning("hg-message2", "description", HealthStateType.artifactsDirChanged(), Timeout.THREE_MINUTES);
         ServerHealthState expiresNever = warning("hg-message3", "description", HealthStateType.artifactsDiskFull(), Timeout.NEVER);
@@ -87,7 +87,7 @@ public class ServerHealthServiceTest {
         serverHealthService.purgeStaleHealthMessages(new BasicCruiseConfig());
         logs = serverHealthService.logsSorted();
         assertThat(logs.size()).isEqualTo(1);
-        assertThat(logs).contains((expiresNever));
+        assertThat(logs).contains(expiresNever);
     }
 
     @Test
@@ -182,16 +182,16 @@ public class ServerHealthServiceTest {
 
         serverHealthService = new ServerHealthService();
         serverHealthService.update(ServerHealthState.error("message", "description", HealthStateType.general(forPipeline(PIPELINE_NAME))));
-        assertThat((serverHealthService.logsSorted().get(0)).getPipelineNames(config)).isEqualTo(Set.of(PIPELINE_NAME));
+        assertThat(serverHealthService.logsSorted().getFirst().getPipelineNames(config)).isEqualTo(Set.of(PIPELINE_NAME));
 
         serverHealthService = new ServerHealthService();
         serverHealthService.update(ServerHealthState.error("message", "description", HealthStateType.general(forStage(PIPELINE_NAME, "stage1"))));
-        assertThat((serverHealthService.logsSorted().get(0)).getPipelineNames(config)).isEqualTo(Set.of(PIPELINE_NAME));
+        assertThat(serverHealthService.logsSorted().getFirst().getPipelineNames(config)).isEqualTo(Set.of(PIPELINE_NAME));
 
 
         serverHealthService = new ServerHealthService();
         serverHealthService.update(ServerHealthState.error("message", "description", HealthStateType.general(forJob(PIPELINE_NAME, "stage1", "job1"))));
-        assertThat((serverHealthService.logsSorted().get(0)).getPipelineNames(config)).isEqualTo(Set.of(PIPELINE_NAME));
+        assertThat(serverHealthService.logsSorted().getFirst().getPipelineNames(config)).isEqualTo(Set.of(PIPELINE_NAME));
     }
 
     @Test
@@ -203,7 +203,7 @@ public class ServerHealthServiceTest {
         config.addPipeline("group", PipelineConfigMother.pipelineConfig("pipeline3"));
 
         serverHealthService.update(ServerHealthState.error("message", "description", HealthStateType.invalidConfig()));
-        assertTrue((serverHealthService.logsSorted().get(0)).getPipelineNames(config).isEmpty());
+        assertTrue(serverHealthService.logsSorted().getFirst().getPipelineNames(config).isEmpty());
 
     }
 
@@ -216,7 +216,7 @@ public class ServerHealthServiceTest {
         config.addPipeline("group", PipelineConfigMother.pipelineConfig("pipeline3"));
 
         serverHealthService.update(ServerHealthState.error("message", "description", HealthStateType.general(forMaterial(MaterialsMother.p4Material()))));
-        assertTrue((serverHealthService.logsSorted().get(0)).getPipelineNames(config).isEmpty());
+        assertTrue(serverHealthService.logsSorted().getFirst().getPipelineNames(config).isEmpty());
     }
 
     @Test
@@ -228,8 +228,8 @@ public class ServerHealthServiceTest {
         config.addPipeline("group", PipelineConfigMother.pipelineConfig("pipeline3"));
 
         serverHealthService.update(ServerHealthState.error("message", "description", HealthStateType.general(forMaterial(hgMaterial))));
-        Set<String> pipelines = (serverHealthService.logsSorted().get(0)).getPipelineNames(config);
-        assertEquals(Sets.newHashSet("pipeline", "pipeline2"), pipelines);
+        Set<String> pipelines = serverHealthService.logsSorted().getFirst().getPipelineNames(config);
+        assertEquals(Set.of("pipeline", "pipeline2"), pipelines);
     }
 
     @Test
@@ -241,8 +241,8 @@ public class ServerHealthServiceTest {
         config.addPipeline("group", PipelineConfigMother.pipelineConfig("pipeline3"));
 
         serverHealthService.update(ServerHealthState.error("message", "description", HealthStateType.general(forMaterialUpdate(hgMaterial))));
-        Set<String> pipelines = (serverHealthService.logsSorted().get(0)).getPipelineNames(config);
-        assertEquals(Sets.newHashSet("pipeline", "pipeline2"), pipelines);
+        Set<String> pipelines = serverHealthService.logsSorted().getFirst().getPipelineNames(config);
+        assertEquals(Set.of("pipeline", "pipeline2"), pipelines);
     }
 
     @Test
@@ -254,7 +254,7 @@ public class ServerHealthServiceTest {
         config.addPipeline("group", PipelineConfigMother.pipelineConfig("pipeline3"));
 
         serverHealthService.update(ServerHealthState.error("message", "description", HealthStateType.general(HealthStateScope.forFanin("pipeline2"))));
-        Set<String> pipelines = (serverHealthService.logsSorted().get(0)).getPipelineNames(config);
-        assertEquals(Sets.newHashSet("pipeline2"), pipelines);
+        Set<String> pipelines = serverHealthService.logsSorted().getFirst().getPipelineNames(config);
+        assertEquals(Set.of("pipeline2"), pipelines);
     }
 }

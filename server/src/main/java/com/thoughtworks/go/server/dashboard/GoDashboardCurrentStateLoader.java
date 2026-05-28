@@ -15,7 +15,6 @@
  */
 package com.thoughtworks.go.server.dashboard;
 
-import com.google.common.collect.Sets;
 import com.thoughtworks.go.config.CaseInsensitiveString;
 import com.thoughtworks.go.config.CruiseConfig;
 import com.thoughtworks.go.config.PipelineConfig;
@@ -36,6 +35,7 @@ import com.thoughtworks.go.server.service.PipelineLockService;
 import com.thoughtworks.go.server.service.PipelinePauseService;
 import com.thoughtworks.go.server.service.PipelineUnlockApiService;
 import com.thoughtworks.go.server.service.SchedulingCheckerService;
+import org.apache.commons.collections4.SetUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,7 +44,7 @@ import org.springframework.stereotype.Component;
 import java.util.*;
 
 import static com.thoughtworks.go.config.CaseInsensitiveString.str;
-import static com.thoughtworks.go.domain.buildcause.BuildCause.createWithEmptyModifications;
+import static com.thoughtworks.go.domain.buildcause.BuildCause.createEmpty;
 import static com.thoughtworks.go.presentation.pipelinehistory.PipelineInstanceModel.createEmptyPipelineInstanceModel;
 import static com.thoughtworks.go.presentation.pipelinehistory.PipelineInstanceModel.createPreparingToSchedule;
 import static com.thoughtworks.go.presentation.pipelinehistory.PipelineInstanceModels.createPipelineInstanceModels;
@@ -85,8 +85,8 @@ public class GoDashboardCurrentStateLoader {
 
         HashSet<CaseInsensitiveString> currentPipelineNames = new HashSet<>(allPipelineNames);
 
-        Collection<CaseInsensitiveString> pipelinesToRemove = Sets.difference(lastKnownPipelineNames, currentPipelineNames);
-        Collection<CaseInsensitiveString> pipelinesToAdd = Sets.difference(currentPipelineNames, lastKnownPipelineNames);
+        Collection<CaseInsensitiveString> pipelinesToRemove = SetUtils.difference(lastKnownPipelineNames, currentPipelineNames);
+        Collection<CaseInsensitiveString> pipelinesToAdd = SetUtils.difference(currentPipelineNames, lastKnownPipelineNames);
 
         if (!pipelinesToAdd.isEmpty()) {
             historyForDashboard.addAll(loadHistoryForPipelines(new ArrayList<>(CaseInsensitiveString.toStringList(pipelinesToAdd))));
@@ -110,7 +110,9 @@ public class GoDashboardCurrentStateLoader {
 
             pipelines.add(createGoDashboardPipeline(pipelineConfig, permissions, historyForDashboard, group));
 
-            LOGGER.debug("It took {}ms to process pipeline {}", (System.currentTimeMillis() - start), pipelineConfig.getName());
+            if (LOGGER.isDebugEnabled()) {
+                LOGGER.debug("It took {} ms to process pipeline {}", System.currentTimeMillis() - start, pipelineConfig.getName());
+            }
         }));
         LOGGER.debug("Done populating dashboard pipelines");
         this.everLoadedCurrentState = true;
@@ -188,7 +190,7 @@ public class GoDashboardCurrentStateLoader {
             return createPipelineInstanceModels(createPreparingToSchedule(pipelineName, new StageInstanceModels()));
         }
 
-        return createPipelineInstanceModels(createEmptyPipelineInstanceModel(pipelineName, createWithEmptyModifications(), new StageInstanceModels()));
+        return createPipelineInstanceModels(createEmptyPipelineInstanceModel(pipelineName, createEmpty(), new StageInstanceModels()));
     }
 
     private void populateStagesWhichHaventRunFromConfig(PipelineInstanceModel instanceModel, PipelineConfig pipelineConfig) {

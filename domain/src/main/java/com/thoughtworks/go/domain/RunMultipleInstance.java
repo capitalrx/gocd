@@ -65,7 +65,7 @@ public class RunMultipleInstance implements JobType {
 
 	@Override
     public void createJobInstances(JobInstances jobs, SchedulingContext context, JobConfig config, String stageName, final JobNameGenerator nameGenerator, final Clock clock, InstanceFactory instanceFactory) {
-		Integer totalInstances = context.isRerun() ? 1 : config.getRunInstanceCountValue();
+		int totalInstances = context.isRerun() ? 1 : config.getRunInstanceCountValue();
 		for (int counter = 1; counter <= totalInstances; counter++) {
 			String jobName = nameGenerator.generateName(counter);
 
@@ -84,8 +84,8 @@ public class RunMultipleInstance implements JobType {
 		return context;
 	}
 
-	private Integer getOldJobIndex(String jobName) {
-		return Integer.valueOf(jobName.split("-" + RunMultipleInstanceJobTypeConfig.MARKER + "-")[1]);
+	private int getOldJobIndex(String jobName) {
+		return Integer.parseInt(jobName.split("-" + RunMultipleInstanceJobTypeConfig.MARKER + "-")[1]);
 	}
 
 	private static class IdentityNameGenerator implements JobNameGenerator {
@@ -102,7 +102,7 @@ public class RunMultipleInstance implements JobType {
 	}
 
 	public static class CounterBasedJobNameGenerator implements JobNameGenerator {
-		private String name;
+		private final String name;
 
 		public CounterBasedJobNameGenerator(String name) {
 			this.name = name;

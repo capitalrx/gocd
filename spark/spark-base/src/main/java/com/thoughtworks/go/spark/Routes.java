@@ -15,12 +15,12 @@
  */
 package com.thoughtworks.go.spark;
 
-import com.google.common.net.UrlEscapers;
 import org.apache.commons.text.StringSubstitutor;
 
 import java.util.Map;
 
 import static com.thoughtworks.go.CurrentGoCDVersion.apiDocsUrl;
+import static com.thoughtworks.go.util.UriEncodingUtil.encodeQueryParam;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
 public class Routes {
@@ -143,7 +143,7 @@ public class Routes {
 
     public static class Dashboard {
         public static final String SELF = "/api/dashboard";
-        public static final String DOC = "https://api.go.cd/current/#dashboard";
+        public static final String DOC = "https://api.gocd.org/current/#dashboard";
     }
 
     public static class MaterialConfig {
@@ -182,12 +182,12 @@ public class Routes {
     }
 
     public static class PipelineGroup {
-        public static final String DOC = "https://api.go.cd/current/#pipeline-groups";
+        public static final String DOC = "https://api.gocd.org/current/#pipeline-groups";
         public static final String SELF = "/api/config/pipeline_groups";
     }
 
     public static class PipelineGroupsAdmin {
-        public static final String DOC = "https://api.go.cd/current/#pipeline-group-config";
+        public static final String DOC = "https://api.gocd.org/current/#pipeline-group-config";
         public static final String BASE = "/api/admin/pipeline_groups";
 
         public static final String NAME_PATH = "/:group_name";
@@ -231,7 +231,7 @@ public class Routes {
     }
 
     public static class Environments {
-        public static final String DOC = "https://api.go.cd/current/#environment-config";
+        public static final String DOC = "https://api.gocd.org/current/#environment-config";
         public static final String BASE = "/api/admin/environments";
         public static final String NAME = "/:name";
 
@@ -246,8 +246,8 @@ public class Routes {
 
     public static class Pipeline {
         public static final String BASE = "/api/pipelines";
-        public static final String DOC = "https://api.go.cd/current/#pipelines";
-        public static final String DOC_TRIGGER_OPTIONS = "https://api.go.cd/current/#pipeline-trigger-options";
+        public static final String DOC = "https://api.gocd.org/current/#pipelines";
+        public static final String DOC_TRIGGER_OPTIONS = "https://api.gocd.org/current/#pipeline-trigger-options";
 
         public static final String PAUSE_PATH = "/:pipeline_name/pause";
         public static final String UNPAUSE_PATH = "/:pipeline_name/unpause";
@@ -376,7 +376,7 @@ public class Routes {
         public static final String DOC = apiDocsUrl("#user-search");
 
         public static String self(String searchTerm) {
-            return StringSubstitutor.replace(BASE + "?q=${searchTerm}", Map.of("searchTerm", UrlEscapers.urlFormParameterEscaper().escape(searchTerm)));
+            return StringSubstitutor.replace(BASE + "?q=${searchTerm}", Map.of("searchTerm", encodeQueryParam(searchTerm)));
         }
 
         public static String find() {
@@ -878,13 +878,6 @@ public class Routes {
         public static final String BASE = "/api/internal/pipelines/:pipeline_name/:stage_name/upstream";
     }
 
-    public static class VersionInfos {
-        public static final String BASE = "/api/version_infos";
-        public static final String STALE = "/stale";
-        public static final String LATEST_VERSION = "/latest_version";
-        public static final String GO_SERVER = "/go_server";
-    }
-
     public static class MaterialsSPA {
         public static final String BASE = "/materials";
     }
@@ -900,24 +893,24 @@ public class Routes {
             return (MaterialConfig.BASE + USAGES).replaceAll(":fingerprint", fingerprint);
         }
 
-        public static String previous(String pipelineName, long before, String pattern, Integer pageSize) {
+        public static String previous(String pipelineName, long before, String pattern, int pageSize) {
             String link = INTERNAL_BASE_MODIFICATIONS.replaceAll(":fingerprint", pipelineName) + "?before=" + before;
             link = appendQueryString(link, pattern, pageSize);
             return link;
         }
 
-        public static String next(String pipelineName, long after, String pattern, Integer pageSize) {
+        public static String next(String pipelineName, long after, String pattern, int pageSize) {
             String link = INTERNAL_BASE_MODIFICATIONS.replaceAll(":fingerprint", pipelineName) + "?after=" + after;
             link = appendQueryString(link, pattern, pageSize);
             return link;
         }
 
-        private static String appendQueryString(String link, String pattern, Integer pageSize) {
+        private static String appendQueryString(String link, String pattern, int pageSize) {
             if (pageSize > 10) {
                 link += "&page_size=" + pageSize;
             }
             if (isNotBlank(pattern)) {
-                link += "&pattern=" + UrlEscapers.urlFormParameterEscaper().escape(pattern);
+                link += "&pattern=" + encodeQueryParam(pattern);
             }
             return link;
         }

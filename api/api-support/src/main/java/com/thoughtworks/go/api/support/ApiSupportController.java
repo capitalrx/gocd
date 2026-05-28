@@ -22,6 +22,7 @@ import com.google.gson.GsonBuilder;
 import com.thoughtworks.go.api.ControllerMethods;
 import com.thoughtworks.go.server.service.result.HttpLocalizedOperationResult;
 import com.thoughtworks.go.server.service.support.ServerStatusService;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.SparkController;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
@@ -43,13 +44,14 @@ import static spark.Spark.path;
 
 @Component
 public class ApiSupportController implements SparkController, ControllerMethods, SparkSpringController {
-    private final ServerStatusService serverStatusService;
-
-    private final Gson gson = new GsonBuilder()
+    static final Gson GSON = new GsonBuilder()
         .setPrettyPrinting()
         .addSerializationExclusionStrategy(excludeLocks())
         .serializeNulls()
+        .disableHtmlEscaping()
         .create();
+
+    private final ServerStatusService serverStatusService;
 
     @Autowired
     public ApiSupportController(ServerStatusService serverStatusService) {
@@ -62,7 +64,7 @@ public class ApiSupportController implements SparkController, ControllerMethods,
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             get("", this::show);
             get(Routes.Support.PROCESS_LIST, this::processList);
@@ -71,10 +73,10 @@ public class ApiSupportController implements SparkController, ControllerMethods,
 
     public String show(Request request, Response response) throws IOException {
         HttpLocalizedOperationResult result = new HttpLocalizedOperationResult();
-        Map<String, Object> information = serverStatusService.asJson(currentUsername(), result);
+        Map<String, Object> information = serverStatusService.asJsonCompatibleMap(currentUsername(), result);
         response.type("application/json");
         if (result.isSuccessful()) {
-            gson.toJson(information, response.raw().getWriter());
+            GSON.toJson(information, response.raw().getWriter());
             return "";
         }
 

@@ -25,6 +25,7 @@ import com.thoughtworks.go.domain.ConfigErrors;
 
 import java.io.Serializable;
 import java.util.Map;
+import java.util.Objects;
 
 @ConfigTag("key")
 public class ConfigurationKey implements Serializable, Validatable {
@@ -65,11 +66,7 @@ public class ConfigurationKey implements Serializable, Validatable {
 
         ConfigurationKey that = (ConfigurationKey) o;
 
-        if (name != null ? !name.equals(that.name) : that.name != null) {
-            return false;
-        }
-
-        return true;
+        return Objects.equals(name, that.name);
     }
 
     @Override
@@ -78,7 +75,7 @@ public class ConfigurationKey implements Serializable, Validatable {
     }
 
     public void setConfigAttributes(Object attributes) {
-        Map attributesMap = (Map) attributes;
+        @SuppressWarnings("unchecked") Map<String, ?> attributesMap = (Map<String, ?>) attributes;
         if (attributesMap.containsKey(NAME)) {
             name = (String) attributesMap.get(NAME);
         }

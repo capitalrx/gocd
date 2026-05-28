@@ -37,24 +37,26 @@ public abstract class ArtifactCache<T extends Comparable<T>> {
         this.artifactsDirHolder = artifactsDirHolder;
     }
 
-    public boolean cacheCreated(T artifactLocation) throws Exception {
+    public boolean cacheCreated(T artifactLocation) throws IOException {
         if (currentlyCreatingCache(artifactLocation)) { return false; }
-        if (exceptionCreatingCache(artifactLocation)) {
-            Exception e = pendingExceptions.get(artifactLocation);
-            if (e != null && pendingExceptions.remove(artifactLocation, e)) {
-                throw e;
-            } else {
-                return false;
-            }
-        }
+
+        throwOnExceptionFor(artifactLocation);
+
         if (cacheAlreadyCreated(artifactLocation)) { return true; }
 
         startCacheCreationThread(artifactLocation);
         return false;
     }
 
-    private boolean exceptionCreatingCache(T artifactLocation) {
-        return pendingExceptions.containsKey(artifactLocation);
+    private void throwOnExceptionFor(T artifactLocation) throws IOException {
+        Exception e = pendingExceptions.remove(artifactLocation);
+        if (e != null) {
+            switch (e) {
+                case IOException ioe -> throw ioe;
+                case RuntimeException re -> throw re;
+                default -> throw new RuntimeException(e); // unexpected
+            }
+        }
     }
 
     private boolean cacheAlreadyCreated(T artifactLocation) {

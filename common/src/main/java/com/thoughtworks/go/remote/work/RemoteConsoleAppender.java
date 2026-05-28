@@ -29,8 +29,8 @@ public class RemoteConsoleAppender implements ConsoleAppender {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RemoteConsoleAppender.class);
 
-    private String consoleUri;
-    private HttpService httpService;
+    private final String consoleUri;
+    private final HttpService httpService;
     private final Charset charset;
 
     public RemoteConsoleAppender(String consoleUri, HttpService httpService, Charset charset) {
@@ -41,17 +41,15 @@ public class RemoteConsoleAppender implements ConsoleAppender {
 
     @Override
     public void append(String content) throws IOException {
+        LOGGER.debug("Appending console to URL -> {}", consoleUri);
         HttpPut putMethod = new HttpPut(consoleUri);
-        try {
-            LOGGER.debug("Appending console to URL -> {}", consoleUri);
-            StringEntity entity = new StringEntity(content, charset);
-            putMethod.setEntity(entity);
-            HttpService.setSizeHeader(putMethod, entity.getContentLength());
-            try (CloseableHttpResponse response = httpService.execute(putMethod)) {
+        StringEntity entity = new StringEntity(content, charset);
+        putMethod.setEntity(entity);
+        HttpService.setSizeHeader(putMethod, entity.getContentLength());
+        try (CloseableHttpResponse response = httpService.execute(putMethod)) {
+            if (LOGGER.isDebugEnabled()) {
                 LOGGER.debug("Got {}", response.getStatusLine().getStatusCode());
             }
-        } finally {
-            putMethod.releaseConnection();
         }
     }
 }

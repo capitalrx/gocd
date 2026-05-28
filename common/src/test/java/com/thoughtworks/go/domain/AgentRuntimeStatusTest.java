@@ -24,29 +24,29 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public class AgentRuntimeStatusTest {
 
     @Test
-    public void shouldConvertToBuildState() throws Exception {
+    public void shouldConvertToBuildState() {
         List<AgentRuntimeStatus> agentRuntimeStatuses = List.of(AgentRuntimeStatus.Idle, AgentRuntimeStatus.Building, AgentRuntimeStatus.Cancelled);
 
         for (AgentRuntimeStatus status : AgentRuntimeStatus.values()) {
             if (agentRuntimeStatuses.contains(status)) {
-                assertEquals(status.buildState(), status);
+                assertEquals(status, status.buildState());
             } else {
-                assertEquals(status.buildState(), AgentRuntimeStatus.Unknown);
+                assertEquals(AgentRuntimeStatus.Unknown, status.buildState());
             }
         }
     }
 
     @Test
-    public void shouldConvertToAgentState() throws Exception {
+    public void shouldConvertToAgentState() {
         List<AgentRuntimeStatus> agentRuntimeStatuses = List.of(AgentRuntimeStatus.Idle, AgentRuntimeStatus.Building, AgentRuntimeStatus.LostContact, AgentRuntimeStatus.Missing);
 
         for (AgentRuntimeStatus status : AgentRuntimeStatus.values()) {
             if (agentRuntimeStatuses.contains(status)) {
-                assertEquals(status.agentState(), status);
+                assertEquals(status, status.agentState());
             } else if (status == AgentRuntimeStatus.Cancelled) {
-                assertEquals(status.agentState(), AgentRuntimeStatus.Building);
+                assertEquals(AgentRuntimeStatus.Building, status.agentState());
             } else {
-                assertEquals(status.agentState(), AgentRuntimeStatus.Unknown);
+                assertEquals(AgentRuntimeStatus.Unknown, status.agentState());
             }
         }
     }

@@ -41,6 +41,7 @@ import com.thoughtworks.go.server.util.Pagination;
 import com.thoughtworks.go.serverhealth.HealthStateScope;
 import com.thoughtworks.go.serverhealth.HealthStateType;
 import com.thoughtworks.go.util.Pair;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -63,11 +64,11 @@ public class MaterialService {
     private final MaterialRepository materialRepository;
     private final GoConfigService goConfigService;
     private final SecurityService securityService;
-    private PackageRepositoryExtension packageRepositoryExtension;
-    private SCMExtension scmExtension;
-    private TransactionTemplate transactionTemplate;
-    private SecretParamResolver secretParamResolver;
-    private Map<Class, MaterialPoller> materialPollerMap = new HashMap<>();
+    private final PackageRepositoryExtension packageRepositoryExtension;
+    private final SCMExtension scmExtension;
+    private final TransactionTemplate transactionTemplate;
+    private final SecretParamResolver secretParamResolver;
+    private final Map<Class<? extends Material>, MaterialPoller<? extends Material>> materialPollerMap = new HashMap<>();
 
     @Autowired
     public MaterialService(MaterialRepository materialRepository,
@@ -141,12 +142,13 @@ public class MaterialService {
         getPollerImplementation(material).checkout(material, baseDir, revision, execCtx);
     }
 
-    protected MaterialPoller getPollerImplementation(Material material) {
-        MaterialPoller materialPoller = materialPollerMap.get(getMaterialClass(material));
+    protected MaterialPoller<Material> getPollerImplementation(Material material) {
+        Class<? extends Material> materialClass = getMaterialClass(material);
+         @SuppressWarnings("unchecked") MaterialPoller<Material> materialPoller = (MaterialPoller<Material>) materialPollerMap.get(materialClass);
         return materialPoller == null ? new NoOpPoller() : materialPoller;
     }
 
-    public Long getTotalModificationsFor(MaterialConfig materialConfig) {
+    public @Nullable Long getTotalModificationsFor(MaterialConfig materialConfig) {
         MaterialInstance materialInstance = materialRepository.findMaterialInstance(materialConfig);
 
         return materialRepository.getTotalModificationsFor(materialInstance);
@@ -159,7 +161,7 @@ public class MaterialService {
     }
 
     private void resolveSecretParams(Material material) {
-        if ((material instanceof SecretParamAware)) {
+        if (material instanceof SecretParamAware) {
             this.secretParamResolver.resolve(material);
         }
     }
@@ -183,7 +185,7 @@ public class MaterialService {
         return materialRepository.getOldestAndLatestModificationId(materialInstance.getId(), pattern);
     }
 
-    public List<Modification> getModificationsFor(MaterialConfig materialConfig, String pattern, long after, long before, Integer pageSize) {
+    public List<Modification> getModificationsFor(MaterialConfig materialConfig, String pattern, long after, long before, int pageSize) {
         MaterialInstance materialInstance = materialRepository.findMaterialInstance(materialConfig);
 
         if (materialInstance == null) {
@@ -195,13 +197,13 @@ public class MaterialService {
                 : findMatchingModifications(materialInstance, pattern, after, before, pageSize);
     }
 
-    private List<Modification> getModificationsFor(MaterialInstance materialInstance, long afterCursor, long beforeCursor, Integer pageSize) {
+    private List<Modification> getModificationsFor(MaterialInstance materialInstance, long afterCursor, long beforeCursor, int pageSize) {
         Pair<Long, FeedModifier> cursor = cursor(afterCursor, beforeCursor);
 
         return materialRepository.loadHistory(materialInstance.getId(), cursor.last(), cursor.first(), pageSize);
     }
 
-    private List<Modification> findMatchingModifications(MaterialInstance materialInstance, String pattern, long afterCursor, long beforeCursor, Integer pageSize) {
+    private List<Modification> findMatchingModifications(MaterialInstance materialInstance, String pattern, long afterCursor, long beforeCursor, int pageSize) {
         Pair<Long, FeedModifier> cursor = cursor(afterCursor, beforeCursor);
 
         return materialRepository.findMatchingModifications(materialInstance.getId(), pattern, cursor.last(), cursor.first(), pageSize);

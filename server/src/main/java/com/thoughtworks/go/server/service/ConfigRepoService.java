@@ -67,19 +67,17 @@ public class ConfigRepoService {
     }
 
     public PartialConfig partialConfigDefinedBy(ConfigRepoConfig repo) {
-        return goConfigService.cruiseConfig().getPartials().parallelStream().
-                filter(definedByRepo(repo)).findFirst().orElseThrow(
-                () -> new RecordNotFoundException(format("Repository `%s` does not define any configurations", repo.getId()))
+        return goConfigService.cruiseConfig().getPartials()
+            .parallelStream()
+            .filter(definedByRepo(repo))
+            .findFirst()
+            .orElseThrow(() -> new RecordNotFoundException(format("Repository `%s` does not define any configurations", repo.getId()))
         );
     }
 
     private Predicate<PartialConfig> definedByRepo(ConfigRepoConfig repo) {
-        return (part) -> part.getOrigin() instanceof RepoConfigOrigin &&
+        return part -> part.getOrigin() instanceof RepoConfigOrigin &&
                 ((RepoConfigOrigin) part.getOrigin()).getConfigRepo().equals(repo);
-    }
-
-    public GoConfigService getGoConfigService() {
-        return goConfigService;
     }
 
     public ConfigRepoConfig getConfigRepo(String repoId) {

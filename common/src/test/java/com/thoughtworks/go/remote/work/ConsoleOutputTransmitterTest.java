@@ -15,7 +15,6 @@
  */
 package com.thoughtworks.go.remote.work;
 
-import com.thoughtworks.go.util.SystemEnvironment;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +24,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
@@ -36,14 +36,13 @@ public class ConsoleOutputTransmitterTest {
     private ConsoleOutputTransmitter transmitter;
 
     @BeforeEach
-    public void setup() throws Exception {
-        new SystemEnvironment().setProperty(SystemEnvironment.INTERVAL, "60"); // so the thread does not wake up
-        transmitter = new ConsoleOutputTransmitter(consoleAppender, 0, mock(ScheduledThreadPoolExecutor.class));
+    public void setup() {
+        transmitter = new ConsoleOutputTransmitter(consoleAppender, 0, TimeUnit.SECONDS, mock(ScheduledThreadPoolExecutor.class));
     }
 
     @AfterEach
     public void tearDown() {
-        transmitter.stop();
+        transmitter.close();
     }
 
     @Test
@@ -57,7 +56,7 @@ public class ConsoleOutputTransmitterTest {
 
         transmitter.flushToServer();
 
-        verify(consoleAppender).append(any(String.class));
+        verify(consoleAppender).append(any());
         assertThat(requestArgumentCaptor.getValue()).contains("first line\n");
         assertThat(requestArgumentCaptor.getValue()).contains("second line\n");
     }
@@ -66,6 +65,6 @@ public class ConsoleOutputTransmitterTest {
     public void shouldNotFlushToServerWhenBufferIsEmpty() throws Exception {
         transmitter.flushToServer();
 
-        verify(consoleAppender, never()).append(any(String.class));
+        verify(consoleAppender, never()).append(any());
     }
 }

@@ -96,6 +96,7 @@ public class DependencyMaterial extends AbstractMaterial {
         //Dependency materials are already unique within a pipeline
     }
 
+    @Override
     public ValidationBean checkConnection(final SubprocessExecutionContext execCtx) {
         return null;
     } //OLD
@@ -109,7 +110,7 @@ public class DependencyMaterial extends AbstractMaterial {
         if (modifications.size() > 1) {
             LOGGER.warn("Dependency material {} has multiple modifications", this.getDisplayName());
         }
-        Modification oldestModification = modifications.get(modifications.size() - 1);
+        Modification oldestModification = modifications.getLast();
         String revision = oldestModification.getRevision();
         return DependencyMaterialRevision.create(revision, oldestModification.getPipelineLabel());
     }
@@ -125,7 +126,7 @@ public class DependencyMaterial extends AbstractMaterial {
         json.put("scmType", "Dependency");
         json.put("location", pipelineName + "/" + stageName);
         json.put("action", "Completed");
-        if (!CaseInsensitiveString.isBlank(getName())) {
+        if (!CaseInsensitiveString.isEmpty(getName())) {
             json.put("materialName", CaseInsensitiveString.str(getName()));
         }
     }
@@ -205,6 +206,7 @@ public class DependencyMaterial extends AbstractMaterial {
         return null;
     }
 
+    @Override
     public boolean ignoreForScheduling() {
         return ignoreForScheduling;
     }
@@ -225,7 +227,7 @@ public class DependencyMaterial extends AbstractMaterial {
 
     @Override
     public int hashCode() {
-        int result = (materialType != null ? materialType.hashCode() : 0);
+        int result = materialType != null ? materialType.hashCode() : 0;
         result = 31 * result + (pipelineName != null ? pipelineName.hashCode() : 0);
         result = 31 * result + (stageName != null ? stageName.hashCode() : 0);
         return result;
@@ -264,8 +266,9 @@ public class DependencyMaterial extends AbstractMaterial {
     public Boolean isUsedInFetchArtifact(PipelineConfig pipelineConfig) {
         List<FetchTask> fetchTasks = pipelineConfig.getFetchTasks();
         for (FetchTask fetchTask : fetchTasks) {
-            if (pipelineName.equals(fetchTask.getDirectParentInAncestorPath()))
+            if (pipelineName.equals(fetchTask.getDirectParentInAncestorPath())) {
                 return true;
+            }
         }
         return false;
     }

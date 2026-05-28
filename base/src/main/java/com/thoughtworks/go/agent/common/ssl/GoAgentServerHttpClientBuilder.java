@@ -28,22 +28,21 @@ import org.apache.http.ssl.SSLContextBuilder;
 
 import javax.net.ssl.HostnameVerifier;
 import java.io.File;
-import java.io.IOException;
-import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 
 public class GoAgentServerHttpClientBuilder extends GoAgentServerClientBuilder<CloseableHttpClient> {
 
     public GoAgentServerHttpClientBuilder(File rootCertificate, SslVerificationMode sslVerificationMode, File agentSslCertificate, File agentSslPrivateKey, File agentSslPrivateKeyPassphraseFile) {
-        super(new SystemEnvironment(), rootCertificate, sslVerificationMode, agentSslCertificate, agentSslPrivateKey, agentSslPrivateKeyPassphraseFile);
+        super(rootCertificate, sslVerificationMode, agentSslCertificate, agentSslPrivateKey, agentSslPrivateKeyPassphraseFile);
     }
 
+    @SuppressWarnings("unused") // used by spring
     public GoAgentServerHttpClientBuilder(SystemEnvironment systemEnvironment) {
         super(systemEnvironment);
     }
 
     @Override
-    public CloseableHttpClient build() throws GeneralSecurityException, IOException {
+    public CloseableHttpClient build() throws Exception {
         HttpClientBuilder builder = HttpClients.custom();
         builder.useSystemProperties();
         builder

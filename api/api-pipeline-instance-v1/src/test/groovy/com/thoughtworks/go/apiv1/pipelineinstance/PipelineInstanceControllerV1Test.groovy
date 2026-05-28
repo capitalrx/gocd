@@ -23,6 +23,7 @@ import com.thoughtworks.go.config.CaseInsensitiveString
 import com.thoughtworks.go.domain.PipelineRunIdInfo
 import com.thoughtworks.go.domain.buildcause.BuildCause
 import com.thoughtworks.go.helper.ModificationsMother
+import com.thoughtworks.go.helper.StageInstanceModelMother
 import com.thoughtworks.go.helper.StageMother
 import com.thoughtworks.go.presentation.pipelinehistory.PipelineInstanceModel
 import com.thoughtworks.go.presentation.pipelinehistory.PipelineInstanceModels
@@ -44,6 +45,7 @@ import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoSettings
 import org.mockito.quality.Strictness
 
+import java.time.Instant
 import java.util.stream.Stream
 
 import static com.thoughtworks.go.api.base.JsonUtils.toObjectString
@@ -143,8 +145,8 @@ class PipelineInstanceControllerV1Test implements SecurityServiceTrait, Controll
 
 
       private PipelineInstanceModel getPipelineInstanceModel() {
-        def stage = StageMother.passedStageInstance(pipelineName, "stageName", 2, "buildName", new Date())
-        def stageInstanceModel = StageMother.toStageInstanceModel(stage)
+        def stage = StageMother.passedStageInstance(pipelineName, "stageName", 2, "buildName", Instant.now())
+        def stageInstanceModel = StageInstanceModelMother.fromStage(stage)
         def stageInstanceModels = new StageInstanceModels()
         stageInstanceModels.add(stageInstanceModel)
 
@@ -194,9 +196,9 @@ class PipelineInstanceControllerV1Test implements SecurityServiceTrait, Controll
 
       @Test
       void 'should render latest pipeline history'() {
-        def date = new Date()
+        def date = Instant.now()
         def stage = StageMother.passedStageInstance(pipelineName, "stageName", 2, "buildName", date)
-        def stageInstanceModel = StageMother.toStageInstanceModel(stage)
+        def stageInstanceModel = StageInstanceModelMother.fromStage(stage)
         def stageInstanceModels = new StageInstanceModels()
         stageInstanceModels.add(stageInstanceModel)
 
@@ -226,9 +228,9 @@ class PipelineInstanceControllerV1Test implements SecurityServiceTrait, Controll
 
       @Test
       void 'should render pipeline history after the specified cursor'() {
-        def date = new Date()
+        def date = Instant.now()
         def stage = StageMother.passedStageInstance(pipelineName, "stageName", 2, "buildName", date)
-        def stageInstanceModel = StageMother.toStageInstanceModel(stage)
+        def stageInstanceModel = StageInstanceModelMother.fromStage(stage)
         def stageInstanceModels = new StageInstanceModels()
         stageInstanceModels.add(stageInstanceModel)
 
@@ -261,9 +263,9 @@ class PipelineInstanceControllerV1Test implements SecurityServiceTrait, Controll
 
       @Test
       void 'should render pipeline history before the specified cursor'() {
-        def date = new Date()
+        def date = Instant.now()
         def stage = StageMother.passedStageInstance(pipelineName, "stageName", 2, "buildName", date)
-        def stageInstanceModel = StageMother.toStageInstanceModel(stage)
+        def stageInstanceModel = StageInstanceModelMother.fromStage(stage)
         def stageInstanceModels = new StageInstanceModels()
         stageInstanceModels.add(stageInstanceModel)
 

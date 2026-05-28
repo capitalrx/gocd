@@ -34,6 +34,7 @@ import com.thoughtworks.go.server.service.result.HttpLocalizedOperationResult;
 import com.thoughtworks.go.server.service.result.HttpOperationResult;
 import com.thoughtworks.go.serverhealth.HealthStateScope;
 import com.thoughtworks.go.serverhealth.HealthStateType;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,7 +71,7 @@ public class StageInstanceControllerV3 extends ApiController implements SparkSpr
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before("/*", mimeType, this::setContentType);
             before("/*", mimeType, this::verifyContentType);
@@ -138,7 +139,7 @@ public class StageInstanceControllerV3 extends ApiController implements SparkSpr
         }
 
         HttpLocalizedOperationResult localizedOperationResult = new HttpLocalizedOperationResult();
-        scheduleService.cancelAndTriggerRelevantStages(optionalStage.get().getId(), currentUsername(), localizedOperationResult);
+        scheduleService.cancelAndTriggerRelevantStages(optionalStage.orElseThrow().getId(), currentUsername(), localizedOperationResult);
         return renderHTTPOperationResult(localizedOperationResult, req, res);
     }
 
@@ -166,8 +167,8 @@ public class StageInstanceControllerV3 extends ApiController implements SparkSpr
     public String history(Request request, Response response) throws IOException {
         String pipelineName = request.params("pipeline_name");
         String stageName = request.params("stage_name");
-        Long after = getCursor(request, "after");
-        Long before = getCursor(request, "before");
+        long after = getCursor(request, "after");
+        long before = getCursor(request, "before");
         int pageSize = getPageSize(request);
 
         StageInstanceModels stageInstanceModels = stageService.findStageHistoryViaCursor(currentUsername(), pipelineName, stageName, after, before, pageSize);
@@ -198,7 +199,7 @@ public class StageInstanceControllerV3 extends ApiController implements SparkSpr
             return Optional.empty();
         }
 
-        return Optional.ofNullable(stage);
+        return Optional.of(stage);
     }
 
     private void haltIfRequestBodyDoesNotContainPropertyJobs(Request req) {

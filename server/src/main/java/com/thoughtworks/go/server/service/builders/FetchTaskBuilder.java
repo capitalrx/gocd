@@ -29,9 +29,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
-import java.util.Objects;
 
-import static com.thoughtworks.go.remote.work.artifact.ArtifactsPublisher.PLUGGABLE_ARTIFACT_METADATA_FOLDER;
+import static com.thoughtworks.go.util.ArtifactUtil.PLUGGABLE_ARTIFACT_METADATA_FOLDER;
 import static com.thoughtworks.go.util.ExceptionUtils.bomb;
 import static java.lang.String.format;
 import static org.apache.commons.lang3.StringUtils.isNotEmpty;
@@ -103,8 +102,8 @@ public class FetchTaskBuilder implements TaskBuilder<AbstractFetchTask> {
     private JobIdentifier resolveTargetJob(AbstractFetchTask task, Pipeline currentPipeline, UpstreamPipelineResolver resolver) {
         PathFromAncestor pipelineNamePathFromAncestor = task.getPipelineNamePathFromAncestor();
         if (pipelineNamePathFromAncestor == null
-                || CaseInsensitiveString.isBlank(pipelineNamePathFromAncestor.getPath())
-                || Objects.equals(new CaseInsensitiveString(currentPipeline.getName()), pipelineNamePathFromAncestor.getPath())) {
+                || CaseInsensitiveString.isEmpty(pipelineNamePathFromAncestor.getPath())
+                || new CaseInsensitiveString(currentPipeline.getName()).equals(pipelineNamePathFromAncestor.getPath())) {
             task.setPipelineName(new CaseInsensitiveString(currentPipeline.getName()));
 
             String stageCounter = JobIdentifier.LATEST;
@@ -114,7 +113,7 @@ public class FetchTaskBuilder implements TaskBuilder<AbstractFetchTask> {
 
             return new JobIdentifier(new StageIdentifier(currentPipeline.getName(), currentPipeline.getCounter(), currentPipeline.getLabel(), CaseInsensitiveString.str(task.getStage()), stageCounter), CaseInsensitiveString.str(task.getJob()));
         } else {
-            DependencyMaterialRevision revision = null;
+            DependencyMaterialRevision revision;
             if (pipelineNamePathFromAncestor.isAncestor()) {
                 BuildCause buildCause = currentPipeline.getBuildCause();
                 for (CaseInsensitiveString parentPipelineName : pipelineNamePathFromAncestor.pathToAncestor()) {

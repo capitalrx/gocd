@@ -25,14 +25,15 @@ import com.thoughtworks.go.server.service.AgentBuildingInfo;
 import com.thoughtworks.go.server.service.AgentRuntimeInfo;
 import com.thoughtworks.go.util.SystemEnvironment;
 import com.thoughtworks.go.util.TimeProvider;
-import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.reflect.FieldUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -69,8 +70,8 @@ public class AgentInstanceTest {
     }
 
     @AfterEach
-    void tearDown() throws Exception {
-        FileUtils.deleteQuietly(new File("config/agentkeystore"));
+    void tearDown() throws IOException {
+        Files.deleteIfExists(Path.of("config/agentkeystore"));
         new SystemEnvironment().setProperty("agent.connection.timeout", "300");
         new SystemEnvironment().clearProperty(SystemEnvironment.AGENT_SIZE_LIMIT);
     }
@@ -84,7 +85,7 @@ public class AgentInstanceTest {
     @Test
     void shouldReturnEmptyStringForNullOperatingSystem() {
         AgentInstance building = AgentInstanceMother.missing();
-        assertThat(building.getOperatingSystem()).isEqualTo("");
+        assertThat(building.getOperatingSystem()).isEmpty();
     }
 
     @Test
@@ -201,7 +202,7 @@ public class AgentInstanceTest {
         Date currentTime = mock(Date.class);
         AgentInstance agentInstance = buildingWithTimeProvider(timeProvider);
 
-        when(timeProvider.currentTime()).thenReturn(currentTime);
+        when(timeProvider.currentUtilDate()).thenReturn(currentTime);
 
         agentInstance.cancel();
         agentInstance.killRunningTasks();
@@ -252,7 +253,7 @@ public class AgentInstanceTest {
     void shouldNotAssignCertificateToPendingAgent() {
         AgentRuntimeInfo agentRuntimeInfo = AgentRuntimeInfo.fromServer(agent, false, "/var/lib", 0L, "linux");
         AgentInstance agentInstance = createFromLiveAgent(agentRuntimeInfo, systemEnvironment,
-                mock(AgentStatusChangeListener.class));
+            mock(AgentStatusChangeListener.class));
 
         assertThat(agentInstance.assignCertification()).isFalse();
     }
@@ -341,16 +342,16 @@ public class AgentInstanceTest {
     @Test
     void shouldNotChangePendingAgentIpAddress() {
         AgentInstance pending = createFromLiveAgent(new AgentRuntimeInfo(agent.getAgentIdentifier(), AgentRuntimeStatus.Idle, currentWorkingDirectory(), "cookie"),
-                systemEnvironment, mock(AgentStatusChangeListener.class));
+            systemEnvironment, mock(AgentStatusChangeListener.class));
         AgentRuntimeInfo info = new AgentRuntimeInfo(new AgentIdentifier("ccedev01", "10.18.7.52", "uuid"), AgentRuntimeStatus.Idle, currentWorkingDirectory(), "cookie");
-        assertThat(pending.isIpChangeRequired(info.getIpAdress())).isFalse();
+        assertThat(pending.isIpChangeRequired(info.getIpAddress())).isFalse();
     }
 
     @Test
     void shouldChangeIpWhenSameAgentIpChanged() {
         AgentInstance instance = AgentInstance.createFromAgent(agent, systemEnvironment, mock(AgentStatusChangeListener.class));
         AgentRuntimeInfo info = new AgentRuntimeInfo(new AgentIdentifier("ccedev01", "10.18.7.52", "uuid"), AgentRuntimeStatus.Idle, currentWorkingDirectory(), "cookie");
-        assertThat(instance.isIpChangeRequired(info.getIpAdress())).isTrue();
+        assertThat(instance.isIpChangeRequired(info.getIpAddress())).isTrue();
     }
 
     @Test
@@ -370,7 +371,7 @@ public class AgentInstanceTest {
     void pendingAgentShouldNotBeRegistered() {
         AgentRuntimeInfo agentRuntimeInfo = new AgentRuntimeInfo(agent.getAgentIdentifier(), AgentRuntimeStatus.Idle, currentWorkingDirectory(), "cookie");
         AgentInstance instance = createFromLiveAgent(agentRuntimeInfo, systemEnvironment,
-                mock(AgentStatusChangeListener.class));
+            mock(AgentStatusChangeListener.class));
         assertThat(instance.isRegistered()).isFalse();
     }
 
@@ -392,7 +393,7 @@ public class AgentInstanceTest {
     @Test
     void shouldBecomeIdleAfterApprove() {
         AgentInstance instance = createFromLiveAgent(new AgentRuntimeInfo(agent.getAgentIdentifier(), AgentRuntimeStatus.Idle, currentWorkingDirectory(), "cookie"),
-                systemEnvironment, mock(AgentStatusChangeListener.class));
+            systemEnvironment, mock(AgentStatusChangeListener.class));
         instance.enable();
         instance.update(new AgentRuntimeInfo(agent.getAgentIdentifier(), AgentRuntimeStatus.Idle, currentWorkingDirectory(), "cookie"));
         assertThat(instance.getStatus()).isEqualTo(AgentStatus.Idle);
@@ -443,7 +444,7 @@ public class AgentInstanceTest {
     void shouldDenyPendingAgent() {
         AgentRuntimeInfo agentRuntimeInfo = new AgentRuntimeInfo(agent.getAgentIdentifier(), AgentRuntimeStatus.Idle, currentWorkingDirectory(), "cookie");
         AgentInstance instance = createFromLiveAgent(agentRuntimeInfo, systemEnvironment,
-                mock(AgentStatusChangeListener.class));
+            mock(AgentStatusChangeListener.class));
         instance.deny();
 
         assertThat(instance.getStatus()).isEqualTo(AgentStatus.Disabled);
@@ -556,7 +557,7 @@ public class AgentInstanceTest {
     void shouldNotBeEqualIfUuidIsNotEqual() {
         AgentInstance agentA = new AgentInstance(new Agent("UUID", "A", "127.0.0.1"), LOCAL, systemEnvironment, null);
         AgentInstance copyOfAgentA = new AgentInstance(new Agent("UUID", "A", "127.0.0.1"),
-                LOCAL, systemEnvironment, null);
+            LOCAL, systemEnvironment, null);
         AgentInstance agentB = new AgentInstance(new Agent("UUID", "B", "127.0.0.2"), LOCAL, systemEnvironment, null);
 
         assertThat(agentA).isNotEqualTo(agentB);
@@ -746,7 +747,7 @@ public class AgentInstanceTest {
     }
 
     @Test
-    void buildingMethodShouldUpdateAgentRuntimeStatusToBuildingAndSetSpecifiedBuildInfoInItsRuntimeInfo(){
+    void buildingMethodShouldUpdateAgentRuntimeStatusToBuildingAndSetSpecifiedBuildInfoInItsRuntimeInfo() {
         Agent mockAgent = mock(Agent.class);
         AgentRuntimeInfo mockAgentRuntimeInfo = mock(AgentRuntimeInfo.class);
         AgentBuildingInfo mockAgentBuildingInfo = mock(AgentBuildingInfo.class);
@@ -836,8 +837,8 @@ public class AgentInstanceTest {
             AgentInstance agentInstance = building();
 
             assertThatExceptionOfType(InvalidAgentInstructionException.class)
-                    .isThrownBy(agentInstance::killRunningTasks)
-                    .withMessage("The agent should be in cancelled state before attempting to kill running tasks. Current Agent state is: 'Building'");
+                .isThrownBy(agentInstance::killRunningTasks)
+                .withMessage("The agent should be in cancelled state before attempting to kill running tasks. Current Agent state is: 'Building'");
         }
 
         @Test
@@ -847,8 +848,8 @@ public class AgentInstanceTest {
             agentInstance.killRunningTasks();
 
             assertThatExceptionOfType(InvalidAgentInstructionException.class)
-                    .isThrownBy(agentInstance::killRunningTasks)
-                    .withMessage("There is a pending request to kill running task.");
+                .isThrownBy(agentInstance::killRunningTasks)
+                .withMessage("There is a pending request to kill running task.");
         }
     }
 
@@ -871,7 +872,7 @@ public class AgentInstanceTest {
             TimeProvider timeProvider = mock(TimeProvider.class);
             AgentInstance agentInstance = buildingWithTimeProvider(timeProvider);
 
-            when(timeProvider.currentTime()).thenReturn(currentTime);
+            when(timeProvider.currentUtilDate()).thenReturn(currentTime);
 
             agentInstance.cancel();
 
@@ -917,7 +918,7 @@ public class AgentInstanceTest {
             TimeProvider timeProvider = mock(TimeProvider.class);
             AgentInstance agentInstance = buildingWithTimeProvider(timeProvider);
 
-            when(timeProvider.currentTime()).thenReturn(currentTime, after10Mins);
+            when(timeProvider.currentUtilDate()).thenReturn(currentTime, after10Mins);
 
             agentInstance.cancel();
 

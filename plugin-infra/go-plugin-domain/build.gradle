@@ -20,11 +20,11 @@ dependencies {
   annotationProcessor project.deps.lombok
   compileOnly project.deps.lombok
 
-  implementation project(path: ':plugin-infra:go-plugin-api', configuration: 'runtimeElements')
+  api project(':plugin-infra:go-plugin-api')
   implementation project.deps.commonsIO
-  implementation project.deps.commonsLang3
-  testImplementation project(path: ':test:test-utils', configuration: 'runtimeElements')
   testImplementation project.deps.junit5Api
   testRuntimeOnly project.deps.junit5Engine
+  testRuntimeOnly project.deps.junit5PlatformLauncher
   testImplementation project.deps.mockitoCore
+  testImplementation project.deps.assertJ
 }

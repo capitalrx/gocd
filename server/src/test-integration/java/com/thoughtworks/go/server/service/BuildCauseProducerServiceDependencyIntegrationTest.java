@@ -99,7 +99,7 @@ public class BuildCauseProducerServiceDependencyIntegrationTest {
     @Autowired
     private TransactionTemplate transactionTemplate;
 
-    private static final GoConfigFileHelper configHelper = new GoConfigFileHelper();
+    private final GoConfigFileHelper configHelper = new GoConfigFileHelper();
     public Subversion repository;
     public GitTestRepo gitTestRepo;
     public static SvnTestRepo svnRepository;
@@ -115,71 +115,43 @@ public class BuildCauseProducerServiceDependencyIntegrationTest {
 
     //contains stuff related to the "Mingle" pipeline
     class MinglePipeline {
-        PipelineConfig config;
-        Pipeline latest;
+        private PipelineConfig config;
+        private Pipeline latest;
 
-        void setup(BuildCause buildCause) throws Exception {
+        void setup(BuildCause buildCause) {
             config = configHelper.addPipeline(MINGLE_PIPELINE_NAME, STAGE_NAME, repository, new Filter(new IgnoredFiles("**/*.doc")), "unit", "functional");
             latest = PipelineMother.schedule(this.config, buildCause);
             latest = pipelineDao.saveWithStages(latest);
-            dbHelper.passStage(latest.getStages().first());
+            dbHelper.passStage(latest.getStages().getFirst());
             pipelineScheduleQueue.clear();
-        }
-
-        MaterialRevisions runAndPassWith(MaterialRevisions newRevs) {
-            return runAndPassWith(newRevs, null);
-        }
-
-        MaterialRevisions runAndPassWith(MaterialRevisions newRevs, MaterialRevisions revsAfterFoo) {
-            if (revsAfterFoo != null) {
-                for (MaterialRevision newRev : newRevs) {
-                    newRev.addModifications(revsAfterFoo.getModifications(newRev.getMaterial()));
-                }
-            }
-            runAndPass(newRevs);
-            return newRevs;
-        }
-
-        void runAndPass(MaterialRevisions mingleRev) {
-            BuildCause buildCause = BuildCause.createWithModifications(mingleRev, "boozer");
-            latest = PipelineMother.schedule(config, buildCause);
-            latest = pipelineDao.saveWithStages(latest);
-            dbHelper.passStage(latest.getStages().first());
-        }
-    }
-
-    //contains stuff related to the "Go" pipeline
-    class GoPipeline {
-        PipelineConfig config;
-        Pipeline latest;
-
-        void setup(BuildCause buildCause) throws Exception {
-            config = configHelper.addPipeline(GO_PIPELINE_NAME, STAGE_NAME, repository, "unit");
-            latest = PipelineMother.schedule(this.config, buildCause);
-            latest = pipelineDao.saveWithStages(latest);
-            dbHelper.passStage(latest.getStages().first());
-            pipelineScheduleQueue.clear();
-        }
-
-        MaterialRevisions runAndPassWith(MaterialRevisions newRevs) {
-            return runAndPassWith(newRevs, null);
-        }
-
-        MaterialRevisions runAndPassWith(MaterialRevisions newRevs, MaterialRevisions revsAfterFoo) {
-            if (revsAfterFoo != null) {
-                for (MaterialRevision newRev : newRevs) {
-                    newRev.addModifications(revsAfterFoo.getModifications(newRev.getMaterial()));
-                }
-            }
-            runAndPass(newRevs);
-            return newRevs;
         }
 
         void runAndPass(MaterialRevisions rev) {
             BuildCause buildCause = BuildCause.createWithModifications(rev, "boozer");
             latest = PipelineMother.schedule(config, buildCause);
             latest = pipelineDao.saveWithStages(latest);
-            dbHelper.passStage(latest.getStages().first());
+            dbHelper.passStage(latest.getStages().getFirst());
+        }
+    }
+
+    //contains stuff related to the "Go" pipeline
+    class GoPipeline {
+        private PipelineConfig config;
+        private Pipeline latest;
+
+        void setup(BuildCause buildCause) {
+            config = configHelper.addPipeline(GO_PIPELINE_NAME, STAGE_NAME, repository, "unit");
+            latest = PipelineMother.schedule(this.config, buildCause);
+            latest = pipelineDao.saveWithStages(latest);
+            dbHelper.passStage(latest.getStages().getFirst());
+            pipelineScheduleQueue.clear();
+        }
+
+        void runAndPass(MaterialRevisions rev) {
+            BuildCause buildCause = BuildCause.createWithModifications(rev, "boozer");
+            latest = PipelineMother.schedule(config, buildCause);
+            latest = pipelineDao.saveWithStages(latest);
+            dbHelper.passStage(latest.getStages().getFirst());
         }
     }
 
@@ -241,18 +213,18 @@ public class BuildCauseProducerServiceDependencyIntegrationTest {
         PipelineConfig downstreamPipelineConfig = configHelper.addPipeline(mingleDownstreamPipelineName, STAGE_NAME, new MaterialConfigs(mingleMaterialConfig), "unit");
 
         Pipeline latestMinglePipeline = minglePipeline.latest;
-        String revision = String.format("%s/%s/%s/%s", latestMinglePipeline.getName(), latestMinglePipeline.getCounter(), STAGE_NAME, latestMinglePipeline.getStages().last().getCounter());
+        String revision = String.format("%s/%s/%s/%s", latestMinglePipeline.getName(), latestMinglePipeline.getCounter(), STAGE_NAME, latestMinglePipeline.getStages().getLast().getCounter());
         MaterialRevision dependencyMaterialRevision = new MaterialRevision(new DependencyMaterial(mingleMaterialConfig), true, new Modification(latestMinglePipeline.getModifiedDate(), revision, latestMinglePipeline.getLabel(), latestMinglePipeline.getId()));
         MaterialRevisions dependencyMaterialRevisions = new MaterialRevisions(dependencyMaterialRevision);
         dbHelper.saveRevs(dependencyMaterialRevisions);
 
         Pipeline latestDownstreamInstance = PipelineMother.schedule(downstreamPipelineConfig, BuildCause.createManualForced(dependencyMaterialRevisions, new Username(new CaseInsensitiveString("loser"))));
         latestDownstreamInstance = pipelineDao.saveWithStages(latestDownstreamInstance);
-        dbHelper.passStage(latestDownstreamInstance.getStages().first());
+        dbHelper.passStage(latestDownstreamInstance.getStages().getFirst());
 
         //trigger pipeline
         MaterialRevisions newRevs = checkinFile(svnMaterial, "bar.c", svnRepository);
-        minglePipeline.runAndPassWith(newRevs);
+        minglePipeline.runAndPass(newRevs);
         pipelineTimeline.update();
         scheduleHelper.autoSchedulePipelinesWithRealMaterials(mingleDownstreamPipelineName);
         assertThat(pipelineScheduleQueue.toBeScheduled().keySet()).doesNotContain(new CaseInsensitiveString(mingleDownstreamPipelineName));
@@ -272,11 +244,11 @@ public class BuildCauseProducerServiceDependencyIntegrationTest {
         PipelineConfig downstreamPipelineConfig = configHelper.addPipeline(downstreamPipelineName, STAGE_NAME, new MaterialConfigs(mingleMaterialConfig, goMaterialConfig), "unit");
 
         Pipeline latestMinglePipeline = minglePipeline.latest;
-        String revision = String.format("%s/%s/%s/%s", latestMinglePipeline.getName(), latestMinglePipeline.getCounter(), STAGE_NAME, latestMinglePipeline.getStages().last().getCounter());
+        String revision = String.format("%s/%s/%s/%s", latestMinglePipeline.getName(), latestMinglePipeline.getCounter(), STAGE_NAME, latestMinglePipeline.getStages().getLast().getCounter());
         MaterialRevision mingleMaterialRevision = new MaterialRevision(new DependencyMaterial(mingleMaterialConfig), true, new Modification(latestMinglePipeline.getModifiedDate(), revision, latestMinglePipeline.getLabel(), latestMinglePipeline.getId()));
 
         Pipeline latestGoPipeline = goPipeline.latest;
-        revision = String.format("%s/%s/%s/%s", latestGoPipeline.getName(), latestGoPipeline.getCounter(), STAGE_NAME, latestGoPipeline.getStages().last().getCounter());
+        revision = String.format("%s/%s/%s/%s", latestGoPipeline.getName(), latestGoPipeline.getCounter(), STAGE_NAME, latestGoPipeline.getStages().getLast().getCounter());
         MaterialRevision goMaterialRevision = new MaterialRevision(new DependencyMaterial(goMaterialConfig), true, new Modification(latestGoPipeline.getModifiedDate(), revision, latestGoPipeline.getLabel(), latestGoPipeline.getId()));
 
         MaterialRevisions dependencyMaterialRevisions = new MaterialRevisions(mingleMaterialRevision, goMaterialRevision);
@@ -284,12 +256,12 @@ public class BuildCauseProducerServiceDependencyIntegrationTest {
 
         Pipeline latestDownstreamInstance = PipelineMother.schedule(downstreamPipelineConfig, BuildCause.createManualForced(dependencyMaterialRevisions, new Username(new CaseInsensitiveString("loser"))));
         latestDownstreamInstance = pipelineDao.saveWithStages(latestDownstreamInstance);
-        dbHelper.passStage(latestDownstreamInstance.getStages().first());
+        dbHelper.passStage(latestDownstreamInstance.getStages().getFirst());
 
         //trigger upstream pipelines
         MaterialRevisions newRevs = checkinFile(svnMaterial, "bar.c", svnRepository);
-        minglePipeline.runAndPassWith(newRevs);
-        goPipeline.runAndPassWith(newRevs);
+        minglePipeline.runAndPass(newRevs);
+        goPipeline.runAndPass(newRevs);
         pipelineTimeline.update();
         scheduleHelper.autoSchedulePipelinesWithRealMaterials(downstreamPipelineName);
         assertThat(pipelineScheduleQueue.toBeScheduled().keySet()).doesNotContain(new CaseInsensitiveString(downstreamPipelineName));
@@ -309,11 +281,11 @@ public class BuildCauseProducerServiceDependencyIntegrationTest {
         PipelineConfig downstreamPipelineConfig = configHelper.addPipeline(downstreamPipelineName, STAGE_NAME, new MaterialConfigs(mingleMaterialConfig, goMaterialConfig), "unit");
 
         Pipeline latestMinglePipeline = minglePipeline.latest;
-        String revision = String.format("%s/%s/%s/%s", latestMinglePipeline.getName(), latestMinglePipeline.getCounter(), STAGE_NAME, latestMinglePipeline.getStages().last().getCounter());
+        String revision = String.format("%s/%s/%s/%s", latestMinglePipeline.getName(), latestMinglePipeline.getCounter(), STAGE_NAME, latestMinglePipeline.getStages().getLast().getCounter());
         MaterialRevision mingleMaterialRevision = new MaterialRevision(new DependencyMaterial(mingleMaterialConfig), true, new Modification(latestMinglePipeline.getModifiedDate(), revision, latestMinglePipeline.getLabel(), latestMinglePipeline.getId()));
 
         Pipeline latestGoPipeline = goPipeline.latest;
-        revision = String.format("%s/%s/%s/%s", latestGoPipeline.getName(), latestGoPipeline.getCounter(), STAGE_NAME, latestGoPipeline.getStages().last().getCounter());
+        revision = String.format("%s/%s/%s/%s", latestGoPipeline.getName(), latestGoPipeline.getCounter(), STAGE_NAME, latestGoPipeline.getStages().getLast().getCounter());
         MaterialRevision goMaterialRevision = new MaterialRevision(new DependencyMaterial(goMaterialConfig), true, new Modification(latestGoPipeline.getModifiedDate(), revision, latestGoPipeline.getLabel(), latestGoPipeline.getId()));
 
         MaterialRevisions dependencyMaterialRevisions = new MaterialRevisions(mingleMaterialRevision, goMaterialRevision);
@@ -321,12 +293,12 @@ public class BuildCauseProducerServiceDependencyIntegrationTest {
 
         Pipeline latestDownstreamInstance = PipelineMother.schedule(downstreamPipelineConfig, BuildCause.createManualForced(dependencyMaterialRevisions, new Username(new CaseInsensitiveString("loser"))));
         latestDownstreamInstance = pipelineDao.saveWithStages(latestDownstreamInstance);
-        dbHelper.passStage(latestDownstreamInstance.getStages().first());
+        dbHelper.passStage(latestDownstreamInstance.getStages().getFirst());
 
         //trigger upstream pipelines
         MaterialRevisions newRevs = checkinFile(svnMaterial, "bar.c", svnRepository);
-        minglePipeline.runAndPassWith(newRevs);
-        goPipeline.runAndPassWith(newRevs);
+        minglePipeline.runAndPass(newRevs);
+        goPipeline.runAndPass(newRevs);
         pipelineTimeline.update();
         scheduleHelper.autoSchedulePipelinesWithRealMaterials(downstreamPipelineName);
         assertThat(pipelineScheduleQueue.toBeScheduled().keySet()).contains(new CaseInsensitiveString(downstreamPipelineName));
@@ -342,7 +314,7 @@ public class BuildCauseProducerServiceDependencyIntegrationTest {
         //setup the pipeline
         PipelineConfig downstreamPipelineConfig = configHelper.addPipeline(downstreamPipelineName, STAGE_NAME, new MaterialConfigs(mingleMaterialConfig, gitMaterial.config()), "unit");
         Pipeline latestMinglePipeline = minglePipeline.latest;
-        String revision = String.format("%s/%s/%s/%s", latestMinglePipeline.getName(), latestMinglePipeline.getCounter(), STAGE_NAME, latestMinglePipeline.getStages().last().getCounter());
+        String revision = String.format("%s/%s/%s/%s", latestMinglePipeline.getName(), latestMinglePipeline.getCounter(), STAGE_NAME, latestMinglePipeline.getStages().getLast().getCounter());
         MaterialRevision mingleMaterialRevision = new MaterialRevision(new DependencyMaterial(mingleMaterialConfig), true, new Modification(latestMinglePipeline.getModifiedDate(), revision, latestMinglePipeline.getLabel(), latestMinglePipeline.getId()));
 
         MaterialRevision gitMaterialRevision = new MaterialRevision(gitMaterial, gitTestRepo.checkInOneFile("new_file.c", "Adding a new file"));
@@ -350,7 +322,7 @@ public class BuildCauseProducerServiceDependencyIntegrationTest {
         dbHelper.saveRevs(initialMaterialRevisions);
         Pipeline latestDownstreamInstance = PipelineMother.schedule(downstreamPipelineConfig, BuildCause.createManualForced(initialMaterialRevisions, new Username(new CaseInsensitiveString("loser"))));
         latestDownstreamInstance = pipelineDao.saveWithStages(latestDownstreamInstance);
-        dbHelper.passStage(latestDownstreamInstance.getStages().first());
+        dbHelper.passStage(latestDownstreamInstance.getStages().getFirst());
 
         //make a commit on the git repo
         List<Modification> newGitModifications = gitTestRepo.checkInOneFile("another_file.c", "Adding a new file");
@@ -374,7 +346,7 @@ public class BuildCauseProducerServiceDependencyIntegrationTest {
         //setup the pipeline
         PipelineConfig downstreamPipelineConfig = configHelper.addPipeline(downstreamPipelineName, STAGE_NAME, new MaterialConfigs(mingleMaterialConfig, gitMaterial.config()), "unit");
         Pipeline latestMinglePipeline = minglePipeline.latest;
-        String revision = String.format("%s/%s/%s/%s", latestMinglePipeline.getName(), latestMinglePipeline.getCounter(), STAGE_NAME, latestMinglePipeline.getStages().last().getCounter());
+        String revision = String.format("%s/%s/%s/%s", latestMinglePipeline.getName(), latestMinglePipeline.getCounter(), STAGE_NAME, latestMinglePipeline.getStages().getLast().getCounter());
         MaterialRevision mingleMaterialRevision = new MaterialRevision(new DependencyMaterial(mingleMaterialConfig), true, new Modification(latestMinglePipeline.getModifiedDate(), revision, latestMinglePipeline.getLabel(), latestMinglePipeline.getId()));
 
         MaterialRevision gitMaterialRevision = new MaterialRevision(gitMaterial, gitTestRepo.checkInOneFile("new_file.c", "Adding a new file"));
@@ -382,17 +354,17 @@ public class BuildCauseProducerServiceDependencyIntegrationTest {
         dbHelper.saveRevs(initialMaterialRevisions);
         Pipeline latestDownstreamInstance = PipelineMother.schedule(downstreamPipelineConfig, BuildCause.createManualForced(initialMaterialRevisions, new Username(new CaseInsensitiveString("loser"))));
         latestDownstreamInstance = pipelineDao.saveWithStages(latestDownstreamInstance);
-        dbHelper.passStage(latestDownstreamInstance.getStages().first());
+        dbHelper.passStage(latestDownstreamInstance.getStages().getFirst());
 
         //trigger upstream pipelines
         MaterialRevisions newRevs = checkinFile(svnMaterial, "bar.c", svnRepository);
-        minglePipeline.runAndPassWith(newRevs);
+        minglePipeline.runAndPass(newRevs);
         pipelineTimeline.update();
         scheduleHelper.autoSchedulePipelinesWithRealMaterials(downstreamPipelineName);
         assertThat(pipelineScheduleQueue.toBeScheduled().keySet()).doesNotContain(new CaseInsensitiveString(downstreamPipelineName));
     }
 
-    private MaterialRevisions checkinFile(SvnMaterial svn, String checkinFile, final SvnTestRepo svnRepository) throws Exception {
+    private MaterialRevisions checkinFile(SvnMaterial svn, @SuppressWarnings("SameParameterValue") String checkinFile, final SvnTestRepo svnRepository) throws Exception {
         svnRepository.checkInOneFile(checkinFile);
         materialDatabaseUpdater.updateMaterial(svn);
         return materialRepository.findLatestModification(svn);

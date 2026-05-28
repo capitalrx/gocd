@@ -71,7 +71,7 @@ public class PackageRepositoryExtensionTest {
     private ArgumentCaptor<GoPluginApiRequest> requestArgumentCaptor;
 
     @BeforeEach
-    public void setUp() throws Exception {
+    public void setUp() {
         extension = new PackageRepositoryExtension(pluginManager, extensionsRegistry);
 
         pluginSettingsConfiguration = new PluginSettingsConfiguration();
@@ -89,12 +89,12 @@ public class PackageRepositoryExtensionTest {
     }
 
     @Test
-    public void shouldExtendAbstractExtension() throws Exception {
+    public void shouldExtendAbstractExtension() {
         assertThat(extension).isInstanceOf(AbstractExtension.class);
     }
 
     @Test
-    public void shouldTalkToPluginToGetPluginSettingsConfiguration() throws Exception {
+    public void shouldTalkToPluginToGetPluginSettingsConfiguration() {
         extension.registerHandler("1.0", pluginSettingsJSONMessageHandler);
         extension.messageHandlerMap.put("1.0", jsonMessageHandler);
 
@@ -113,7 +113,7 @@ public class PackageRepositoryExtensionTest {
     }
 
     @Test
-    public void shouldTalkToPluginToGetPluginSettingsView() throws Exception {
+    public void shouldTalkToPluginToGetPluginSettingsView() {
         extension.registerHandler("1.0", pluginSettingsJSONMessageHandler);
         extension.messageHandlerMap.put("1.0", jsonMessageHandler);
 
@@ -128,11 +128,11 @@ public class PackageRepositoryExtensionTest {
 
         assertRequest(requestArgumentCaptor.getValue(), PACKAGE_MATERIAL_EXTENSION, "1.0", PluginSettingsConstants.REQUEST_PLUGIN_SETTINGS_VIEW, null);
         verify(pluginSettingsJSONMessageHandler).responseMessageForPluginSettingsView(responseBody);
-        assertSame(response, deserializedResponse);
+        assertSame(deserializedResponse, response);
     }
 
     @Test
-    public void shouldTalkToPluginToValidatePluginSettings() throws Exception {
+    public void shouldTalkToPluginToValidatePluginSettings() {
         extension.registerHandler("1.0", pluginSettingsJSONMessageHandler);
         extension.messageHandlerMap.put("1.0", jsonMessageHandler);
 
@@ -153,9 +153,7 @@ public class PackageRepositoryExtensionTest {
     }
 
     @Test
-    public void shouldTalkToPluginToGetRepositoryConfiguration() throws Exception {
-        String expectedRequestBody = null;
-
+    public void shouldTalkToPluginToGetRepositoryConfiguration() {
         String expectedResponseBody = "{" +
                 "\"key-one\":{}," +
                 "\"key-two\":{\"default-value\":\"two\",\"part-of-identity\":true,\"secure\":true,\"required\":true,\"display-name\":\"display-two\",\"display-order\":\"1\"}," +
@@ -167,16 +165,14 @@ public class PackageRepositoryExtensionTest {
 
         RepositoryConfiguration repositoryConfiguration = extension.getRepositoryConfiguration(PLUGIN_ID);
 
-        assertRequest(requestArgumentCaptor.getValue(), PACKAGE_MATERIAL_EXTENSION, "1.0", PackageRepositoryExtension.REQUEST_REPOSITORY_CONFIGURATION, expectedRequestBody);
+        assertRequest(requestArgumentCaptor.getValue(), PACKAGE_MATERIAL_EXTENSION, "1.0", PackageRepositoryExtension.REQUEST_REPOSITORY_CONFIGURATION, null);
         assertPropertyConfiguration((PackageMaterialProperty) repositoryConfiguration.get("key-one"), "key-one", "", true, true, false, "", 0);
         assertPropertyConfiguration((PackageMaterialProperty) repositoryConfiguration.get("key-two"), "key-two", "two", true, true, true, "display-two", 1);
         assertPropertyConfiguration((PackageMaterialProperty) repositoryConfiguration.get("key-three"), "key-three", "three", false, false, false, "display-three", 2);
     }
 
     @Test
-    public void shouldTalkToPluginToGetPackageConfiguration() throws Exception {
-        String expectedRequestBody = null;
-
+    public void shouldTalkToPluginToGetPackageConfiguration() {
         String expectedResponseBody = "{" +
                 "\"key-one\":{}," +
                 "\"key-two\":{\"default-value\":\"two\",\"part-of-identity\":true,\"secure\":true,\"required\":true,\"display-name\":\"display-two\",\"display-order\":\"1\"}," +
@@ -187,14 +183,14 @@ public class PackageRepositoryExtensionTest {
 
         com.thoughtworks.go.plugin.api.material.packagerepository.PackageConfiguration packageConfiguration = extension.getPackageConfiguration(PLUGIN_ID);
 
-        assertRequest(requestArgumentCaptor.getValue(), PACKAGE_MATERIAL_EXTENSION, "1.0", PackageRepositoryExtension.REQUEST_PACKAGE_CONFIGURATION, expectedRequestBody);
+        assertRequest(requestArgumentCaptor.getValue(), PACKAGE_MATERIAL_EXTENSION, "1.0", PackageRepositoryExtension.REQUEST_PACKAGE_CONFIGURATION, null);
         assertPropertyConfiguration((PackageMaterialProperty) packageConfiguration.get("key-one"), "key-one", "", true, true, false, "", 0);
         assertPropertyConfiguration((PackageMaterialProperty) packageConfiguration.get("key-two"), "key-two", "two", true, true, true, "display-two", 1);
         assertPropertyConfiguration((PackageMaterialProperty) packageConfiguration.get("key-three"), "key-three", "three", false, false, false, "display-three", 2);
     }
 
     @Test
-    public void shouldTalkToPluginToCheckIfRepositoryConfigurationIsValid() throws Exception {
+    public void shouldTalkToPluginToCheckIfRepositoryConfigurationIsValid() {
         String expectedRequestBody = "{\"repository-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}}}";
 
         String expectedResponseBody = "[{\"key\":\"key-one\",\"message\":\"incorrect value\"},{\"message\":\"general error\"}]";
@@ -205,12 +201,12 @@ public class PackageRepositoryExtensionTest {
         ValidationResult validationResult = extension.isRepositoryConfigurationValid(PLUGIN_ID, repositoryConfiguration);
 
         assertRequest(requestArgumentCaptor.getValue(), PACKAGE_MATERIAL_EXTENSION, "1.0", PackageRepositoryExtension.REQUEST_VALIDATE_REPOSITORY_CONFIGURATION, expectedRequestBody);
-        assertValidationError(validationResult.getErrors().get(0), "key-one", "incorrect value");
-        assertValidationError(validationResult.getErrors().get(1), "", "general error");
+        assertValidationError(validationResult.getErrors().getFirst(), "key-one", "incorrect value");
+        assertValidationError(validationResult.getErrors().getLast(), "", "general error");
     }
 
     @Test
-    public void shouldTalkToPluginToCheckIfPackageConfigurationIsValid() throws Exception {
+    public void shouldTalkToPluginToCheckIfPackageConfigurationIsValid() {
         String expectedRequestBody = "{\"repository-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}}," +
                 "\"package-configuration\":{\"key-three\":{\"value\":\"value-three\"},\"key-four\":{\"value\":\"value-four\"}}}";
 
@@ -222,8 +218,8 @@ public class PackageRepositoryExtensionTest {
         ValidationResult validationResult = extension.isPackageConfigurationValid(PLUGIN_ID, packageConfiguration, repositoryConfiguration);
 
         assertRequest(requestArgumentCaptor.getValue(), PACKAGE_MATERIAL_EXTENSION, "1.0", PackageRepositoryExtension.REQUEST_VALIDATE_PACKAGE_CONFIGURATION, expectedRequestBody);
-        assertValidationError(validationResult.getErrors().get(0), "key-one", "incorrect value");
-        assertValidationError(validationResult.getErrors().get(1), "", "general error");
+        assertValidationError(validationResult.getErrors().getFirst(), "key-one", "incorrect value");
+        assertValidationError(validationResult.getErrors().getLast(), "", "general error");
     }
 
     @Test
@@ -255,7 +251,7 @@ public class PackageRepositoryExtensionTest {
                 "\"trackbackUrl\":\"http:\\\\localhost:9999\",\"data\":{\"dataKeyOne\":\"data-value-one\",\"dataKeyTwo\":\"data-value-two\"}}";
 
         Date timestamp = new SimpleDateFormat(DATE_FORMAT).parse("2011-07-13T19:43:37.100Z");
-        Map data = new LinkedHashMap();
+        Map<String, String> data = new LinkedHashMap<>();
         data.put("dataKeyOne", "data-value-one");
         data.put("dataKeyTwo", "data-value-two");
         PackageRevision previouslyKnownRevision = new PackageRevision("abc.rpm", timestamp, "someuser", "comment", null, data);
@@ -270,7 +266,7 @@ public class PackageRepositoryExtensionTest {
     }
 
     @Test
-    public void shouldTalkToPluginToCheckRepositoryConnectionSuccessful() throws Exception {
+    public void shouldTalkToPluginToCheckRepositoryConnectionSuccessful() {
         String expectedRequestBody = "{\"repository-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}}}";
 
         String expectedResponseBody = "{\"status\":\"success\",messages=[\"message-one\",\"message-two\"]}";
@@ -285,7 +281,7 @@ public class PackageRepositoryExtensionTest {
     }
 
     @Test
-    public void shouldTalkToPluginToCheckRepositoryConnectionFailure() throws Exception {
+    public void shouldTalkToPluginToCheckRepositoryConnectionFailure() {
         String expectedRequestBody = "{\"repository-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}}}";
 
         String expectedResponseBody = "{\"status\":\"failed\",messages=[\"message-one\",\"message-two\"]}";
@@ -300,7 +296,7 @@ public class PackageRepositoryExtensionTest {
     }
 
     @Test
-    public void shouldTalkToPluginToCheckPackageConnectionSuccessful() throws Exception {
+    public void shouldTalkToPluginToCheckPackageConnectionSuccessful() {
         String expectedRequestBody = "{\"repository-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}}," +
                 "\"package-configuration\":{\"key-three\":{\"value\":\"value-three\"},\"key-four\":{\"value\":\"value-four\"}}}";
 
@@ -316,7 +312,7 @@ public class PackageRepositoryExtensionTest {
     }
 
     @Test
-    public void shouldTalkToPluginToCheckPackageConnectionFailure() throws Exception {
+    public void shouldTalkToPluginToCheckPackageConnectionFailure() {
         String expectedRequestBody = "{\"repository-configuration\":{\"key-one\":{\"value\":\"value-one\"},\"key-two\":{\"value\":\"value-two\"}}," +
                 "\"package-configuration\":{\"key-three\":{\"value\":\"value-three\"},\"key-four\":{\"value\":\"value-four\"}}}";
 
@@ -332,7 +328,7 @@ public class PackageRepositoryExtensionTest {
     }
 
     @Test
-    public void shouldHandleExceptionDuringPluginInteraction() throws Exception {
+    public void shouldHandleExceptionDuringPluginInteraction() {
         when(pluginManager.isPluginOfType(PACKAGE_MATERIAL_EXTENSION, PLUGIN_ID)).thenReturn(true);
         when(pluginManager.submitTo(eq(PLUGIN_ID), eq(PACKAGE_MATERIAL_EXTENSION), requestArgumentCaptor.capture())).thenThrow(new RuntimeException("exception-from-plugin"));
         try {

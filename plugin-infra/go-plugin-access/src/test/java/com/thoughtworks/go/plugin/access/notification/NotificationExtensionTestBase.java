@@ -59,7 +59,7 @@ public abstract class NotificationExtensionTestBase {
     protected ExtensionsRegistry extensionsRegistry;
 
     @BeforeEach
-    public void setUp() throws Exception {
+    public void setUp() {
         notificationExtension = new NotificationExtension(pluginManager, extensionsRegistry);
         notificationExtension.getPluginSettingsMessageHandlerMap().put(apiVersion(), pluginSettingsJSONMessageHandler());
         notificationExtension.getMessageHandlerMap().put(apiVersion(), jsonMessageHandler());
@@ -90,25 +90,25 @@ public abstract class NotificationExtensionTestBase {
 
         PluginSettingsConfiguration response = notificationExtension.getPluginSettingsConfiguration(PLUGIN_ID);
 
-        assertRequest(requestArgumentCaptor.getValue(), NOTIFICATION_EXTENSION, apiVersion(), PluginSettingsConstants.REQUEST_PLUGIN_SETTINGS_CONFIGURATION, null);
+        assertRequest(requestArgumentCaptor.getValue(), apiVersion(), PluginSettingsConstants.REQUEST_PLUGIN_SETTINGS_CONFIGURATION, null);
         verify(pluginSettingsJSONMessageHandler()).responseMessageForPluginSettingsConfiguration(RESPONSE_BODY);
-        assertSame(response, deserializedResponse);
+        assertSame(deserializedResponse, response);
     }
 
     @Test
-    public void shouldTalkToPluginToGetPluginSettingsView() throws Exception {
+    public void shouldTalkToPluginToGetPluginSettingsView() {
         String deserializedResponse = "";
         when(pluginSettingsJSONMessageHandler().responseMessageForPluginSettingsView(RESPONSE_BODY)).thenReturn(deserializedResponse);
 
         String response = notificationExtension.getPluginSettingsView(PLUGIN_ID);
 
-        assertRequest(requestArgumentCaptor.getValue(), NOTIFICATION_EXTENSION, apiVersion(), PluginSettingsConstants.REQUEST_PLUGIN_SETTINGS_VIEW, null);
+        assertRequest(requestArgumentCaptor.getValue(), apiVersion(), PluginSettingsConstants.REQUEST_PLUGIN_SETTINGS_VIEW, null);
         verify(pluginSettingsJSONMessageHandler()).responseMessageForPluginSettingsView(RESPONSE_BODY);
-        assertSame(response, deserializedResponse);
+        assertSame(deserializedResponse, response);
     }
 
     @Test
-    public void shouldTalkToPluginToValidatePluginSettings() throws Exception {
+    public void shouldTalkToPluginToValidatePluginSettings() {
         String requestBody = "expected-request";
         when(pluginSettingsJSONMessageHandler().requestMessageForPluginSettingsValidation(pluginSettingsConfiguration)).thenReturn(requestBody);
         ValidationResult deserializedResponse = new ValidationResult();
@@ -116,41 +116,41 @@ public abstract class NotificationExtensionTestBase {
 
         ValidationResult response = notificationExtension.validatePluginSettings(PLUGIN_ID, pluginSettingsConfiguration);
 
-        assertRequest(requestArgumentCaptor.getValue(), NOTIFICATION_EXTENSION, apiVersion(), PluginSettingsConstants.REQUEST_VALIDATE_PLUGIN_SETTINGS, requestBody);
+        assertRequest(requestArgumentCaptor.getValue(), apiVersion(), PluginSettingsConstants.REQUEST_VALIDATE_PLUGIN_SETTINGS, requestBody);
         verify(pluginSettingsJSONMessageHandler()).responseMessageForPluginSettingsValidation(RESPONSE_BODY);
-        assertSame(response, deserializedResponse);
+        assertSame(deserializedResponse, response);
     }
 
     @Test
-    public void shouldTalkToPluginToGetNotificationsInterestedIn() throws Exception {
+    public void shouldTalkToPluginToGetNotificationsInterestedIn() {
         List<String> response = List.of("pipeline-status", "stage-status");
         when(jsonMessageHandler().responseMessageForNotificationsInterestedIn(RESPONSE_BODY)).thenReturn(response);
 
         List<String> deserializedResponse = notificationExtension.getNotificationsOfInterestFor(PLUGIN_ID);
 
-        assertRequest(requestArgumentCaptor.getValue(), NOTIFICATION_EXTENSION, apiVersion(), NotificationExtension.REQUEST_NOTIFICATIONS_INTERESTED_IN, null);
+        assertRequest(requestArgumentCaptor.getValue(), apiVersion(), NotificationExtension.REQUEST_NOTIFICATIONS_INTERESTED_IN, null);
         verify(jsonMessageHandler()).responseMessageForNotificationsInterestedIn(RESPONSE_BODY);
-        assertSame(response, deserializedResponse);
+        assertSame(deserializedResponse, response);
     }
 
     @Test
-    public void shouldTalkToPluginToNotify() throws Exception {
+    public void shouldTalkToPluginToNotify() {
         Result response = new Result();
         String notificationName = "notification-name";
         String jsonResponse = "json-response";
-        StageNotificationData stageNotificationData = new StageNotificationData(new Stage(), BuildCause.createWithEmptyModifications(), "group");
+        StageNotificationData stageNotificationData = new StageNotificationData(new Stage(), BuildCause.createEmpty(), "group");
         when(jsonMessageHandler().requestMessageForNotify(stageNotificationData)).thenReturn(jsonResponse);
         when(jsonMessageHandler().responseMessageForNotify(RESPONSE_BODY)).thenReturn(response);
 
         Result deserializedResponse = notificationExtension.notify(PLUGIN_ID, notificationName, stageNotificationData);
 
-        assertRequest(requestArgumentCaptor.getValue(), NOTIFICATION_EXTENSION, apiVersion(), notificationName, jsonResponse);
+        assertRequest(requestArgumentCaptor.getValue(), apiVersion(), notificationName, jsonResponse);
         verify(jsonMessageHandler()).responseMessageForNotify(RESPONSE_BODY);
-        assertSame(response, deserializedResponse);
+        assertSame(deserializedResponse, response);
     }
 
-    private void assertRequest(GoPluginApiRequest goPluginApiRequest, String extensionName, String version, String requestName, String requestBody) {
-        assertThat(goPluginApiRequest.extension()).isEqualTo(extensionName);
+    private void assertRequest(GoPluginApiRequest goPluginApiRequest, String version, String requestName, String requestBody) {
+        assertThat(goPluginApiRequest.extension()).isEqualTo(com.thoughtworks.go.plugin.domain.common.PluginConstants.NOTIFICATION_EXTENSION);
         assertThat(goPluginApiRequest.extensionVersion()).isEqualTo(version);
         assertThat(goPluginApiRequest.requestName()).isEqualTo(requestName);
         assertThat(goPluginApiRequest.requestBody()).isEqualTo(requestBody);

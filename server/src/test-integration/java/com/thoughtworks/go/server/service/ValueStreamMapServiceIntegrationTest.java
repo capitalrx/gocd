@@ -37,15 +37,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
-import java.util.Collection;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static com.thoughtworks.go.domain.valuestreammap.VSMTestHelper.assertInstances;
 import static com.thoughtworks.go.domain.valuestreammap.VSMTestHelper.assertStageDetails;
 import static com.thoughtworks.go.domain.valuestreammap.VSMViewType.NO_PERMISSION;
-import static javax.servlet.http.HttpServletResponse.SC_NOT_FOUND;
-import static javax.servlet.http.HttpServletResponse.SC_NOT_IMPLEMENTED;
-import static org.apache.commons.collections4.CollectionUtils.collect;
+import static java.net.HttpURLConnection.HTTP_NOT_FOUND;
+import static java.net.HttpURLConnection.HTTP_NOT_IMPLEMENTED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -65,7 +64,7 @@ public class ValueStreamMapServiceIntegrationTest {
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private DependencyMaterialUpdateNotifier notifier;
 
-    private GoConfigFileHelper configHelper = new GoConfigFileHelper();
+    private final GoConfigFileHelper configHelper = new GoConfigFileHelper();
     private ScheduleTestUtil u;
     private HttpLocalizedOperationResult result;
     private Username username;
@@ -239,7 +238,7 @@ public class ValueStreamMapServiceIntegrationTest {
         List<List<Node>> nodesAtEachLevel = graph.getNodesAtEachLevel();
         VSMTestHelper.assertThatLevelHasNodes(nodesAtEachLevel.get(2), 0, pipelineName(p2));
         VSMTestHelper.assertThatLevelHasNodes(nodesAtEachLevel.get(1), 0, pipelineName(p1));
-        VSMTestHelper.assertThatLevelHasNodes(nodesAtEachLevel.get(0), 0, new CaseInsensitiveString(g1.getFingerprint()), new CaseInsensitiveString(g2.getFingerprint()));
+        VSMTestHelper.assertThatLevelHasNodes(nodesAtEachLevel.getFirst(), 0, new CaseInsensitiveString(g1.getFingerprint()), new CaseInsensitiveString(g2.getFingerprint()));
 
         // PDG for P2/1
         nodesAtEachLevel = valueStreamMapService.getValueStreamMap(pipelineName(p2), 1, username, result).getNodesAtEachLevel();
@@ -288,7 +287,7 @@ public class ValueStreamMapServiceIntegrationTest {
 
         assertThat(valueStreamMapService.getValueStreamMap(pipeline, 1, username, result)).isNull();
         assertThat(result.isSuccessful()).isFalse();
-        assertThat(result.httpCode()).isEqualTo(SC_NOT_FOUND);
+        assertThat(result.httpCode()).isEqualTo(HTTP_NOT_FOUND);
         assertThat(result.message()).isEqualTo("Pipeline 'NewlyCreated' with counter '1' not found.");
     }
 
@@ -296,12 +295,12 @@ public class ValueStreamMapServiceIntegrationTest {
     public void shouldNotReturnGraphForNonExistentPipeline() {
         assertThat(valueStreamMapService.getValueStreamMap(new CaseInsensitiveString("does_not_exist"), 1, username, result)).isNull();
         assertThat(result.isSuccessful()).isFalse();
-        assertThat(result.httpCode()).isEqualTo(SC_NOT_FOUND);
+        assertThat(result.httpCode()).isEqualTo(HTTP_NOT_FOUND);
         assertThat(result.message()).isEqualTo("Pipeline 'does_not_exist' with counter '1' not found.");
     }
 
     @Test
-    public void shouldPopulateInstanceDetailsForUpstreamAndDownstreamPipelines() throws Exception {
+    public void shouldPopulateInstanceDetailsForUpstreamAndDownstreamPipelines() {
         /*
         g1 --> p1 --> p --> p2 --> p4
                      / \
@@ -333,14 +332,14 @@ public class ValueStreamMapServiceIntegrationTest {
 
         List<List<Node>> allLevels = graph.getNodesAtEachLevel();
         int CURRENT_PIPELINE_LEVEL = 2;
-        Node currentNode = allLevels.get(CURRENT_PIPELINE_LEVEL).get(0);
-        assertEquals(currentNode.revisions().get(0), new PipelineRevision(currentNode.getName(), 1, "1"));
+        Node currentNode = allLevels.get(CURRENT_PIPELINE_LEVEL).getFirst();
+        assertEquals(currentNode.revisions().getFirst(), new PipelineRevision(currentNode.getName(), 1, "1"));
 
         Node p1_node = allLevels.get(CURRENT_PIPELINE_LEVEL - 1).get(1);
         assertInstances(p1_node, "p1", 1);
         assertStageDetails(p1_node, 1, "s", 1, StageState.Passed);
 
-        assertInstances(allLevels.get(CURRENT_PIPELINE_LEVEL + 1).get(0), "p3", 1);
+        assertInstances(allLevels.get(CURRENT_PIPELINE_LEVEL + 1).getFirst(), "p3", 1);
 
         Node p2_node = allLevels.get(CURRENT_PIPELINE_LEVEL + 1).get(1);
         assertInstances(p2_node, "p2", 1, 2);
@@ -349,11 +348,11 @@ public class ValueStreamMapServiceIntegrationTest {
         assertStageDetails(p2_node, 1, "unrun_stage", 0, StageState.Unknown);
         assertStageDetails(p2_node, 2, "unrun_stage", 0, StageState.Unknown);
 
-        assertInstances(allLevels.get(CURRENT_PIPELINE_LEVEL + 2).get(0), "p4", 1);
+        assertInstances(allLevels.get(CURRENT_PIPELINE_LEVEL + 2).getFirst(), "p4", 1);
     }
 
     @Test
-    public void shouldEmptyRevisionsOfPipelineWhenUserDoesNotHaveViewPermissionForThePipeline() throws Exception {
+    public void shouldEmptyRevisionsOfPipelineWhenUserDoesNotHaveViewPermissionForThePipeline() {
         /*
         g1 --> p1 --> p --> p2 --> p4
                      / \
@@ -409,7 +408,7 @@ public class ValueStreamMapServiceIntegrationTest {
     }
 
     @Test
-    public void shouldReturnEmptyRevisionsOfPipelineWhenViewUserDoesNotHaveViewPermissionForSomeUpstreamPipelines() throws Exception {
+    public void shouldReturnEmptyRevisionsOfPipelineWhenViewUserDoesNotHaveViewPermissionForSomeUpstreamPipelines() {
         /*
         g1 --> p1 --> p --> p2 --> p4
                      / \
@@ -479,9 +478,9 @@ public class ValueStreamMapServiceIntegrationTest {
         String p3_1 = u.runAndPass(p3, p1_1, p2_1);
 
         ValueStreamMapPresentationModel graph = valueStreamMapService.getValueStreamMap(new CaseInsensitiveString("p3"), 1, username, result);
-        Node nodeForGit = graph.getNodesAtEachLevel().get(0).get(0);
+        Node nodeForGit = graph.getNodesAtEachLevel().getFirst().getFirst();
         assertThat(nodeForGit.revisions().size()).isEqualTo(2);
-        Collection<String> revisionStrings = collect(nodeForGit.revisions(), Revision::getRevisionString);
+        Stream<String> revisionStrings = nodeForGit.revisions().stream().map(Revision::getRevisionString);
         assertThat(revisionStrings).contains("g1-1", "g1-2");
     }
 
@@ -520,7 +519,7 @@ public class ValueStreamMapServiceIntegrationTest {
 
         valueStreamMapService.getValueStreamMap(new CaseInsensitiveString("p1"), 2, username, result);
         assertThat(result.isSuccessful()).isFalse();
-        assertThat(result.httpCode()).isEqualTo(SC_NOT_IMPLEMENTED);
+        assertThat(result.httpCode()).isEqualTo(HTTP_NOT_IMPLEMENTED);
         assertThat(result.message()).isEqualTo(String.format(
                 "Value Stream Map of Pipeline 'p1' with counter '2' can not be rendered. Changes to the configuration have introduced complex dependencies for this instance which are not supported currently.",
                 "p1", 2));

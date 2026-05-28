@@ -22,27 +22,26 @@ import com.thoughtworks.go.serverhealth.HealthStateType;
 import com.thoughtworks.go.serverhealth.ServerHealthService;
 import com.thoughtworks.go.serverhealth.ServerHealthState;
 import com.thoughtworks.go.util.SystemEnvironment;
+import jakarta.jms.JMSException;
+import jakarta.jms.Message;
+import jakarta.jms.MessageConsumer;
+import jakarta.jms.ObjectMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.jms.JMSException;
-import javax.jms.Message;
-import javax.jms.MessageConsumer;
-import javax.jms.ObjectMessage;
-
 import static com.thoughtworks.go.serverhealth.HealthStateScope.GLOBAL;
 
-public class JMSMessageListenerAdapter implements Runnable {
+public class JMSMessageListenerAdapter<T extends GoMessage> implements Runnable {
     private static final Logger LOG = LoggerFactory.getLogger(JMSMessageListenerAdapter.class);
 
     private final MessageConsumer consumer;
-    private final GoMessageListener listener;
+    private final GoMessageListener<T> listener;
     private final DaemonThreadStatsCollector daemonThreadStatsCollector;
-    private SystemEnvironment systemEnvironment;
-    private ServerHealthService serverHealthService;
-    public Thread thread;
+    private final SystemEnvironment systemEnvironment;
+    private final ServerHealthService serverHealthService;
+    private final Thread thread;
 
-    private JMSMessageListenerAdapter(MessageConsumer consumer, GoMessageListener listener, DaemonThreadStatsCollector daemonThreadStatsCollector,
+    private JMSMessageListenerAdapter(MessageConsumer consumer, GoMessageListener<T> listener, DaemonThreadStatsCollector daemonThreadStatsCollector,
                                       SystemEnvironment systemEnvironment, ServerHealthService serverHealthService) {
         this.consumer = consumer;
         this.listener = listener;
@@ -51,8 +50,7 @@ public class JMSMessageListenerAdapter implements Runnable {
         this.serverHealthService = serverHealthService;
 
         thread = new Thread(this);
-        String threadNameSuffix = "MessageListener for " + listener.getClass().getSimpleName();
-        thread.setName(thread.getId() + "@" + threadNameSuffix);
+        thread.setName(String.format("MessageListener-%s-%s", listener.getClass().getSimpleName(), thread.getName()));
         thread.setDaemon(true);
         thread.start();
     }
@@ -78,15 +76,16 @@ public class JMSMessageListenerAdapter implements Runnable {
                 return true;
             }
 
-            ObjectMessage omessage = (ObjectMessage) message;
-            daemonThreadStatsCollector.captureStats(thread.getId());
-            listener.onMessage((GoMessage) omessage.getObject());
+            ObjectMessage om = (ObjectMessage) message;
+            daemonThreadStatsCollector.captureStats(thread.threadId());
+            @SuppressWarnings("unchecked") T object = (T) om.getObject();
+            listener.onMessage(object);
         } catch (JMSException e) {
             slowDownAndWarnAboutPossibleProblems(e);
         } catch (Exception e) {
             LOG.error("Exception thrown in message handling by listener {}", listener, e);
         } finally {
-            daemonThreadStatsCollector.clearStats(thread.getId());
+            daemonThreadStatsCollector.clearStats(thread.threadId());
         }
         return false;
     }
@@ -105,9 +104,11 @@ public class JMSMessageListenerAdapter implements Runnable {
         }
     }
 
-    public static JMSMessageListenerAdapter startListening(MessageConsumer consumer, GoMessageListener listener, DaemonThreadStatsCollector daemonThreadStatsCollector, SystemEnvironment systemEnvironment, ServerHealthService serverHealthService)
-            throws JMSException {
-        return new JMSMessageListenerAdapter(consumer, listener, daemonThreadStatsCollector, systemEnvironment, serverHealthService);
+    static <T extends GoMessage> JMSMessageListenerAdapter<T> startListening(MessageConsumer consumer, GoMessageListener<T> listener, DaemonThreadStatsCollector daemonThreadStatsCollector, SystemEnvironment systemEnvironment, ServerHealthService serverHealthService) {
+        return new JMSMessageListenerAdapter<>(consumer, listener, daemonThreadStatsCollector, systemEnvironment, serverHealthService);
     }
 
+    public String listenerThreadName() {
+        return thread.getName();
+    }
 }

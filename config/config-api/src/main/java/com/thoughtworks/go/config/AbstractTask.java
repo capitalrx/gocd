@@ -18,19 +18,19 @@ package com.thoughtworks.go.config;
 import com.thoughtworks.go.domain.ConfigErrors;
 import com.thoughtworks.go.domain.RunIfConfigs;
 import com.thoughtworks.go.domain.Task;
-import com.thoughtworks.go.domain.config.Arguments;
 import com.thoughtworks.go.service.TaskFactory;
-import org.apache.commons.lang3.StringUtils;
 
-import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
+
+import static org.apache.commons.lang3.StringUtils.capitalize;
 
 public abstract class AbstractTask implements Task  {
     @ConfigSubtag(label = "RunIfs")
     protected RunIfConfigs runIfConfigs = new RunIfConfigs();
 
-    @ConfigSubtag(label = "OnCancel", optional = true) public OnCancelConfig onCancelConfig = OnCancelConfig.killAllChildProcess();
+    @ConfigSubtag(label = "OnCancel") public OnCancelConfig onCancelConfig = OnCancelConfig.killAllChildProcess();
 
     public static final String RUN_IF_CONFIGS_PASSED = "runIfConfigsPassed";
     public static final String RUN_IF_CONFIGS_FAILED = "runIfConfigsFailed";
@@ -51,11 +51,9 @@ public abstract class AbstractTask implements Task  {
 
     public String getConditionsForDisplay() {
         if (runIfConfigs.isEmpty()) {
-            return StringUtils.capitalize(RunIfConfig.PASSED.toString());
+            return capitalize(RunIfConfig.PASSED.toString());
         }
-        List<String> capitalized = runIfConfigs.stream().map(f -> StringUtils.capitalize(f.toString())).collect(Collectors.toList());
-
-        return StringUtils.join(capitalized, ", ");
+        return runIfConfigs.stream().map(f -> capitalize(f.toString())).collect(Collectors.joining(", "));
     }
 
     @Override
@@ -96,61 +94,12 @@ public abstract class AbstractTask implements Task  {
         return runIfConfigs.match(RunIfConfig.ANY);
     }
 
-    public String describe() {
-        // for #2398.  sigh
-        StringBuilder builder = new StringBuilder();
-        ConfigTag configTag = this.getClass().getAnnotation(ConfigTag.class);
-        builder.append("<").append(configTag.value()).append(" ");
+    public abstract String describe();
 
-        GoConfigClassWriter cruiseConfigClass = new GoConfigClassWriter(this.getClass(), new ConfigCache(), null);
-        List<GoConfigFieldWriter> fields = cruiseConfigClass.getAllFields(this);
-        for (GoConfigFieldWriter field : fields) {
-            if (field.isAttribute()) {
-                Object value = field.getValue();
-                if (!field.isDefault(cruiseConfigClass)) {
-                    appendIfNotEmpty(builder, value, field.value());
-                }
-            } else {
-                addDescribeOfArguments(builder, configTag, field);
-            }
-
-        }
-        if (!(this instanceof ExecTask)) {
-            builder.append("/>");
-        }
-        return builder.toString();
-    }
-
-    private void addDescribeOfArguments(StringBuilder builder, ConfigTag configTag, GoConfigFieldWriter field) {
-        if (field.isSubtag() && field.getValue() instanceof Arguments) {
-            closeConfigTag(builder, field);
-
-            if (field.getValue() instanceof Arguments && ((Arguments) field.getValue()).size() != 0) {
-                for (Argument arg : (Arguments) field.getValue()) {
-                    builder.append(String.format("<arg>%s</arg>", arg.getValue())).append("\n");
-                }
-                builder.append("</" + configTag.value() + ">");
-            }
-        }
-    }
-
-    private void closeConfigTag(StringBuilder builder, GoConfigFieldWriter field) {
-        if (((Arguments) field.getValue()).size() != 0) {
-            builder.append(">").append("\n");
-        } else {
-            builder.append("/>");
-        }
-    }
-
-    private void appendIfNotEmpty(StringBuilder builder, Object value, String description) {
-        if (value != null && StringUtils.isNotBlank(value.toString())) {
-            builder.append(String.format("%s=\"%s\" ", description, value));
-        }
-    }
-
+    @SuppressWarnings("unchecked")
     @Override
     public final void setConfigAttributes(Object attributes, TaskFactory taskFactory) {
-        Map attributeMap = (Map) attributes;
+        Map<String, Object> attributeMap = (Map<String, Object>) attributes;
         if (attributes == null || attributeMap.isEmpty()) {
             return;
         }
@@ -165,7 +114,7 @@ public abstract class AbstractTask implements Task  {
             runIfConfigs.add(RunIfConfig.PASSED);
         }
         if ("1".equals(attributeMap.get(HAS_CANCEL_TASK))) {
-            onCancelConfig = OnCancelConfig.create((Map) attributeMap.get(ON_CANCEL_CONFIG), taskFactory);
+            onCancelConfig = OnCancelConfig.create(attributeMap.get(ON_CANCEL_CONFIG), taskFactory);
         } else if ("0".equals(attributeMap.get(HAS_CANCEL_TASK))) {
             onCancelConfig = OnCancelConfig.killAllChildProcess();
         }
@@ -188,7 +137,7 @@ public abstract class AbstractTask implements Task  {
         return onCancelConfig.validateTree(validationContext) && errors.isEmpty();
     }
 
-    protected abstract void setTaskConfigAttributes(Map attributes);
+    protected abstract void setTaskConfigAttributes(Map<String, ?> attributes);
 
     @Override
     public final void validate(ValidationContext validationContext) {
@@ -225,14 +174,8 @@ public abstract class AbstractTask implements Task  {
 
         AbstractTask that = (AbstractTask) o;
 
-        if (onCancelConfig != null ? !onCancelConfig.equals(that.onCancelConfig) : that.onCancelConfig != null) {
-            return false;
-        }
-        if (runIfConfigs != null ? !runIfConfigs.equals(that.runIfConfigs) : that.runIfConfigs != null) {
-            return false;
-        }
-
-        return true;
+        return Objects.equals(onCancelConfig, that.onCancelConfig) &&
+            Objects.equals(runIfConfigs, that.runIfConfigs);
     }
 
     @Override

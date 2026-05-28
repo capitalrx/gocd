@@ -26,7 +26,7 @@ import com.thoughtworks.go.listener.AgentStatusChangeListener;
 import com.thoughtworks.go.server.service.AgentBuildingInfo;
 import com.thoughtworks.go.server.service.AgentRuntimeInfo;
 import com.thoughtworks.go.util.SystemEnvironment;
-import org.apache.commons.collections4.CollectionUtils;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.util.LinkedMultiValueMap;
 
 import java.util.*;
@@ -35,12 +35,10 @@ import java.util.stream.Stream;
 
 import static com.thoughtworks.go.domain.AgentInstance.createFromAgent;
 import static com.thoughtworks.go.util.SystemEnvironment.MAX_PENDING_AGENTS_ALLOWED;
-import static java.lang.String.format;
+import static java.lang.String.join;
 import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.StreamSupport.stream;
-import static org.apache.commons.lang3.StringUtils.isBlank;
-import static org.apache.commons.lang3.StringUtils.join;
 
 public class AgentInstances implements Iterable<AgentInstance> {
     private SystemEnvironment systemEnvironment;
@@ -85,7 +83,7 @@ public class AgentInstances implements Iterable<AgentInstance> {
     }
 
     public AgentInstance loadAgentInstance(String uuid) {
-        if (isBlank(uuid)) {
+        if (uuid == null || uuid.isBlank()) {
             return new NullAgentInstance(uuid);
         }
         AgentInstance agentInstance = uuidToAgentInstanceMap.get(uuid);
@@ -120,12 +118,12 @@ public class AgentInstances implements Iterable<AgentInstance> {
     }
 
     @Override
-    public Iterator<AgentInstance> iterator() {
+    public @NotNull Iterator<AgentInstance> iterator() {
         return currentInstances().iterator();
     }
 
 
-    public Integer size() {
+    public int size() {
         return uuidToAgentInstanceMap.size();
     }
 
@@ -141,8 +139,9 @@ public class AgentInstances implements Iterable<AgentInstance> {
     public void syncAgentInstancesFrom(Agents agentsFromDB) {
         for (Agent agentFromDB : agentsFromDB) {
             String uuid = agentFromDB.getUuid();
-            if (uuidToAgentInstanceMap.containsKey(uuid)) {
-                uuidToAgentInstanceMap.get(uuid).syncAgentFrom(agentFromDB);
+            AgentInstance existingInstance = uuidToAgentInstanceMap.get(uuid);
+            if (existingInstance != null) {
+                existingInstance.syncAgentFrom(agentFromDB);
             } else {
                 AgentInstance newAgent = createFromAgent(agentFromDB, new SystemEnvironment(), agentStatusChangeListener);
                 uuidToAgentInstanceMap.put(uuid, newAgent);
@@ -153,7 +152,7 @@ public class AgentInstances implements Iterable<AgentInstance> {
             List<String> uuids = new ArrayList<>();
             for (String uuid : uuidToAgentInstanceMap.keySet()) {
                 AgentInstance instance = uuidToAgentInstanceMap.get(uuid);
-                if (!(instance.getStatus() == AgentStatus.Pending)) {
+                if (instance.getStatus() != AgentStatus.Pending) {
                     if (!agentsFromDB.hasAgent(uuid)) {
                         uuids.add(uuid);
                     }
@@ -191,7 +190,7 @@ public class AgentInstances implements Iterable<AgentInstance> {
     }
 
     public List<AgentInstance> filter(List<String> uuids) {
-        if (CollectionUtils.isEmpty(uuids)) {
+        if (uuids == null || uuids.isEmpty()) {
             return emptyList();
         }
 
@@ -221,22 +220,22 @@ public class AgentInstances implements Iterable<AgentInstance> {
                 .filter(agentInstance -> agentInstance.isElastic()
                         && agentInstance.elasticAgentMetadata().elasticAgentId().equals(elasticAgentId)
                         && agentInstance.elasticAgentMetadata().elasticPluginId().equals(elasticPluginId))
-                .collect(toList());
+                .toList();
 
-        if (CollectionUtils.isEmpty(matchingElasticInstances)) {
+        if (matchingElasticInstances.isEmpty()) {
             return null;
         }
 
         if (matchingElasticInstances.size() > 1) {
             Collection<String> uuids = matchingElasticInstances.stream().map(AgentInstance::getUuid).collect(toList());
-            throw new IllegalStateException(format("Found multiple agents with the same elastic agent id [%s]", join(uuids, ", ")));
+            throw new IllegalStateException("Found multiple agents with the same elastic agent id [" + join(", ", uuids) + "]");
         }
 
-        return matchingElasticInstances.iterator().next();
+        return matchingElasticInstances.getFirst();
     }
 
     public List<Agent> filterPendingAgents(List<String> uuids) {
-        return (CollectionUtils.isEmpty(uuids) ? new ArrayList<String>() : uuids)
+        return (uuids == null || uuids.isEmpty() ? new ArrayList<String>() : uuids)
                 .stream()
                 .map(this::findAgent)
                 .filter(this::isPendingAndNotNullInstance)
@@ -245,7 +244,7 @@ public class AgentInstances implements Iterable<AgentInstance> {
     }
 
     public List<String> filterBy(List<String> uuids, FilterBy filter) {
-        return (CollectionUtils.isEmpty(uuids) ? new ArrayList<String>() : uuids)
+        return (uuids == null || uuids.isEmpty() ? new ArrayList<String>() : uuids)
                 .stream()
                 .map(this::findAgent)
                 .filter(agentInstance -> agentInstance.matches(filter))
@@ -268,7 +267,7 @@ public class AgentInstances implements Iterable<AgentInstance> {
     }
 
     private boolean isMaxPendingAgentsLimitReached() {
-        Integer maxPendingAgentsAllowed = systemEnvironment.get(MAX_PENDING_AGENTS_ALLOWED);
+        int maxPendingAgentsAllowed = systemEnvironment.get(MAX_PENDING_AGENTS_ALLOWED);
         int pendingAgentsCount = this.size() - findRegisteredAgents().size();
         return pendingAgentsCount >= maxPendingAgentsAllowed;
     }

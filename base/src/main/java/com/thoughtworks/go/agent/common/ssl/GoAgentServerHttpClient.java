@@ -18,10 +18,10 @@ package com.thoughtworks.go.agent.common.ssl;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpRequestBase;
 import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.protocol.HttpContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.annotation.PostConstruct;
 import java.io.Closeable;
 import java.io.IOException;
 
@@ -35,33 +35,30 @@ public class GoAgentServerHttpClient implements Closeable {
         this.builder = builder;
     }
 
-    // called by spring
+    @PostConstruct
     public void init() throws Exception {
         this.client = builder.build();
     }
-    
+
     public CloseableHttpResponse execute(HttpRequestBase request) throws IOException {
         request.setURI(request.getURI().normalize());
         return client.execute(request);
     }
 
-    public CloseableHttpResponse execute(HttpRequestBase request, HttpContext context) throws IOException {
-        request.setURI(request.getURI().normalize());
-        return client.execute(request, context);
-    }
-
     @Override
     public synchronized void close() {
-        try {
-            if (this.client != null) {
+        if (this.client != null) {
+            try {
                 this.client.close();
+            } catch (Exception e) {
+                LOG.warn("Could not close http client", e);
             }
-        } catch (Exception e) {
-            LOG.warn("Could not close http client", e);
         }
 
         try {
             init();
+        } catch (RuntimeException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

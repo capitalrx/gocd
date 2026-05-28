@@ -15,8 +15,6 @@
  */
 package com.thoughtworks.go.plugin.access.scm;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.thoughtworks.go.plugin.access.common.handler.JSONResultMessageHandler;
 import com.thoughtworks.go.plugin.access.scm.material.MaterialPollResult;
 import com.thoughtworks.go.plugin.access.scm.revision.ModifiedAction;
@@ -25,16 +23,17 @@ import com.thoughtworks.go.plugin.access.scm.revision.SCMRevision;
 import com.thoughtworks.go.plugin.api.config.Property;
 import com.thoughtworks.go.plugin.api.response.Result;
 import com.thoughtworks.go.plugin.api.response.validation.ValidationResult;
-import org.apache.commons.lang3.StringUtils;
+import com.thoughtworks.go.util.json.JsonHelper;
 
 import java.text.SimpleDateFormat;
 import java.util.*;
 
 import static java.lang.String.format;
+import static java.lang.String.join;
 import static org.apache.commons.lang3.StringUtils.isEmpty;
 
+@SuppressWarnings({"rawtypes", "unchecked"})
 public class JsonMessageHandler1_0 implements JsonMessageHandler {
-    public static final Gson GSON = new GsonBuilder().excludeFieldsWithoutExposeAnnotation().create();
     private static final String DATE_PATTERN = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
 
     private final JSONResultMessageHandler jsonResultMessageHandler;
@@ -60,6 +59,7 @@ public class JsonMessageHandler1_0 implements JsonMessageHandler {
                 if (isEmpty(key)) {
                     throw new RuntimeException("SCM configuration key cannot be empty");
                 }
+                //noinspection DataFlowIssue
                 if (!(configurations.get(key) instanceof Map)) {
                     throw new RuntimeException(format("SCM configuration properties for key '%s' should be represented as a Map", key));
                 }
@@ -122,7 +122,7 @@ public class JsonMessageHandler1_0 implements JsonMessageHandler {
     public String requestMessageForIsSCMConfigurationValid(SCMPropertyConfiguration scmConfiguration) {
         Map configuredValues = new LinkedHashMap();
         configuredValues.put("scm-configuration", jsonResultMessageHandler.configurationToMap(scmConfiguration));
-        return GSON.toJson(configuredValues);
+        return JsonHelper.toJsonExposeOnly(configuredValues);
     }
 
     @Override
@@ -134,7 +134,7 @@ public class JsonMessageHandler1_0 implements JsonMessageHandler {
     public String requestMessageForCheckConnectionToSCM(SCMPropertyConfiguration scmConfiguration) {
         Map configuredValues = new LinkedHashMap();
         configuredValues.put("scm-configuration", jsonResultMessageHandler.configurationToMap(scmConfiguration));
-        return GSON.toJson(configuredValues);
+        return JsonHelper.toJsonExposeOnly(configuredValues);
     }
 
     @Override
@@ -148,7 +148,7 @@ public class JsonMessageHandler1_0 implements JsonMessageHandler {
         configuredValues.put("scm-configuration", jsonResultMessageHandler.configurationToMap(scmConfiguration));
         configuredValues.put("scm-data", materialData);
         configuredValues.put("flyweight-folder", flyweightFolder);
-        return GSON.toJson(configuredValues);
+        return JsonHelper.toJsonExposeOnly(configuredValues);
     }
 
     @Override
@@ -164,12 +164,14 @@ public class JsonMessageHandler1_0 implements JsonMessageHandler {
         configuredValues.put("scm-data", materialData);
         configuredValues.put("flyweight-folder", flyweightFolder);
         configuredValues.put("previous-revision", scmRevisionToMap(previousRevision));
-        return GSON.toJson(configuredValues);
+        return JsonHelper.toJsonExposeOnly(configuredValues);
     }
 
     @Override
     public MaterialPollResult responseMessageForLatestRevisionsSince(String responseBody) {
-        if (isEmpty(responseBody)) return new MaterialPollResult();
+        if (isEmpty(responseBody)) {
+            return new MaterialPollResult();
+        }
         Map responseBodyMap = getResponseMap(responseBody);
         return new MaterialPollResult(toMaterialDataMap(responseBodyMap), toSCMRevisions(responseBodyMap));
     }
@@ -180,7 +182,7 @@ public class JsonMessageHandler1_0 implements JsonMessageHandler {
         configuredValues.put("scm-configuration", jsonResultMessageHandler.configurationToMap(scmConfiguration));
         configuredValues.put("destination-folder", destinationFolder);
         configuredValues.put("revision", scmRevisionToMap(revision));
-        return GSON.toJson(configuredValues);
+        return JsonHelper.toJsonExposeOnly(configuredValues);
     }
 
     @Override
@@ -189,7 +191,7 @@ public class JsonMessageHandler1_0 implements JsonMessageHandler {
     }
 
     private Map parseResponseToMap(String responseBody) {
-        return (Map) new GsonBuilder().create().fromJson(responseBody, Object.class);
+        return (Map) JsonHelper.fromJson(responseBody, Object.class);
     }
 
     private SCMProperty toSCMProperty(String key, Map configuration) {
@@ -231,13 +233,13 @@ public class JsonMessageHandler1_0 implements JsonMessageHandler {
 
         Integer displayOrder = null;
         try {
-            displayOrder = configuration.get("display-order") == null ? null : Integer.parseInt((String) configuration.get("display-order"));
+            displayOrder = configuration.get("display-order") == null ? null : Integer.valueOf((String) configuration.get("display-order"));
         } catch (Exception e) {
             errors.add(format("'display-order' property for key '%s' should be of type integer", key));
         }
 
         if (!errors.isEmpty()) {
-            throw new RuntimeException(StringUtils.join(errors, ", "));
+            throw new RuntimeException(join(", ", errors));
         }
 
         SCMProperty scmProperty = new SCMProperty(key);
@@ -263,7 +265,7 @@ public class JsonMessageHandler1_0 implements JsonMessageHandler {
     }
 
     private Map getResponseMap(String responseBody) {
-        Map map = null;
+        Map map;
         try {
             map = parseResponseToMap(responseBody);
         } catch (Exception e) {
@@ -278,7 +280,7 @@ public class JsonMessageHandler1_0 implements JsonMessageHandler {
                 return null;
             }
 
-            Map scmData = null;
+            Map scmData;
             try {
                 scmData = (Map) map.get("scm-data");
             } catch (Exception e) {
@@ -296,7 +298,7 @@ public class JsonMessageHandler1_0 implements JsonMessageHandler {
                 throw new RuntimeException("SCM revision cannot be empty");
             }
 
-            Map revisionMap = null;
+            Map revisionMap;
             try {
                 revisionMap = (Map) map.get("revision");
             } catch (Exception e) {
@@ -317,7 +319,7 @@ public class JsonMessageHandler1_0 implements JsonMessageHandler {
                 return scmRevisions;
             }
 
-            List revisionMaps = null;
+            List revisionMaps;
             try {
                 revisionMaps = (List) map.get("revisions");
             } catch (Exception e) {
@@ -384,7 +386,7 @@ public class JsonMessageHandler1_0 implements JsonMessageHandler {
 
         List<ModifiedFile> modifiedFiles = new ArrayList<>();
         if (map.containsKey("modifiedFiles") && map.get("modifiedFiles") != null) {
-            List modifiedFileMaps = null;
+            List modifiedFileMaps;
             try {
                 modifiedFileMaps = (List) map.get("modifiedFiles");
             } catch (Exception e) {
@@ -412,7 +414,7 @@ public class JsonMessageHandler1_0 implements JsonMessageHandler {
                         throw new RuntimeException("modified file 'fileName' is a required field");
                     }
 
-                    String actionStr = null;
+                    String actionStr;
                     ModifiedAction action;
                     try {
                         actionStr = (String) modifiedFileMap.get("action");

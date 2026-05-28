@@ -26,12 +26,14 @@ import com.thoughtworks.go.domain.materials.Modification;
 import com.thoughtworks.go.server.service.MaterialConfigService;
 import com.thoughtworks.go.server.service.MaterialService;
 import com.thoughtworks.go.server.service.result.HttpOperationResult;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.Routes;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
 import org.springframework.stereotype.Component;
 import spark.Request;
 import spark.Response;
 
+import java.io.IOException;
 import java.util.List;
 
 import static spark.Spark.*;
@@ -55,7 +57,7 @@ public class InternalMaterialModificationsControllerV1 extends ApiController imp
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before("", mimeType, this::setContentType);
             before("", mimeType, this::verifyContentType);
@@ -66,11 +68,11 @@ public class InternalMaterialModificationsControllerV1 extends ApiController imp
         });
     }
 
-    public String modifications(Request request, Response response) throws Exception {
+    public String modifications(Request request, Response response) throws IOException {
         String fingerprint = request.params("fingerprint");
-        Long after = afterCursor(request);
-        Long before = beforeCursor(request);
-        Integer pageSize = getPageSize(request);
+        long after = afterCursor(request);
+        long before = beforeCursor(request);
+        int pageSize = getPageSize(request);
         String pattern = request.queryParamOrDefault("pattern", "");
 
         HttpOperationResult result = new HttpOperationResult();

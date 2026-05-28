@@ -45,14 +45,14 @@ public class CaseInsensitiveString implements Comparable<CaseInsensitiveString>,
         return lowerCaseName;
     }
 
-    public boolean startsWith(String string) {
-       return lowerCaseName.startsWith(string.toLowerCase());
-    }
-
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
         CaseInsensitiveString that = (CaseInsensitiveString) o;
         return Objects.equals(lowerCaseName, that.lowerCaseName);
     }
@@ -62,7 +62,7 @@ public class CaseInsensitiveString implements Comparable<CaseInsensitiveString>,
         return Objects.hash(lowerCaseName);
     }
 
-    public boolean isBlank() {
+    public boolean isEmpty() {
         return StringUtils.isEmpty(name);
     }
 
@@ -76,8 +76,8 @@ public class CaseInsensitiveString implements Comparable<CaseInsensitiveString>,
         return toLower().compareTo(other.toLower());
     }
 
-    public static boolean isBlank(CaseInsensitiveString string) {
-        return string == null || string.isBlank();
+    public static boolean isEmpty(CaseInsensitiveString string) {
+        return string == null || string.isEmpty();
     }
 
     public String toUpper() {

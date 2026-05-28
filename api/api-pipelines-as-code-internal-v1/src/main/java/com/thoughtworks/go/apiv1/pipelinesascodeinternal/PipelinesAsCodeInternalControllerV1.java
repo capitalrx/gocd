@@ -38,11 +38,11 @@ import com.thoughtworks.go.domain.materials.Modification;
 import com.thoughtworks.go.plugin.access.configrepo.ConfigFileList;
 import com.thoughtworks.go.plugin.access.configrepo.ExportedConfig;
 import com.thoughtworks.go.server.service.*;
+import com.thoughtworks.go.spark.GlobalExceptionMapper;
 import com.thoughtworks.go.spark.spring.SparkSpringController;
 import com.thoughtworks.go.util.FileUtil;
 import com.thoughtworks.go.util.SystemEnvironment;
 import org.apache.commons.io.FileUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,6 +62,7 @@ import java.util.function.Consumer;
 import static com.thoughtworks.go.api.util.HaltApiResponses.haltBecauseOfReason;
 import static com.thoughtworks.go.spark.Routes.PaC.*;
 import static java.lang.String.format;
+import static org.apache.commons.lang3.StringUtils.isBlank;
 import static spark.Spark.*;
 
 @Component
@@ -113,7 +114,7 @@ public class PipelinesAsCodeInternalControllerV1 extends ApiController implement
     }
 
     @Override
-    public void setupRoutes() {
+    public void setupRoutes(GlobalExceptionMapper exceptionMapper) {
         path(controllerBasePath(), () -> {
             before(PREVIEW, this.mimeType, this::setContentType, this::verifyContentType, this.apiAuthenticationHelper::checkAdminUserAnd403);
             before(CONFIG_FILES, this.mimeType, this::setContentType, this::verifyContentType, this.apiAuthenticationHelper::checkAdminUserAnd403);
@@ -227,7 +228,9 @@ public class PipelinesAsCodeInternalControllerV1 extends ApiController implement
         try {
             future.get(timeout, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
-            LOGGER.debug(format("Failed to clone material %s in %d ms", material.getDescription(), timeout), e);
+            if (LOGGER.isDebugEnabled()) {
+                LOGGER.debug("Failed to clone material {} in {} ms", material.getDescription(), timeout, e);
+            }
             future.cancel(true);
             throw e;
         } finally {
@@ -277,7 +280,7 @@ public class PipelinesAsCodeInternalControllerV1 extends ApiController implement
     private String requiredParam(final Request req, @SuppressWarnings("SameParameterValue") final String name) {
         String value = req.params(name);
 
-        if (StringUtils.isBlank(value)) {
+        if (isBlank(value)) {
             throw HaltApiResponses.haltBecauseRequiredParamMissing(name);
         }
 
@@ -287,7 +290,7 @@ public class PipelinesAsCodeInternalControllerV1 extends ApiController implement
     private String requiredQueryParam(final Request req, @SuppressWarnings("SameParameterValue") final String name) {
         String value = req.queryParams(name);
 
-        if (StringUtils.isBlank(value)) {
+        if (isBlank(value)) {
             throw HaltApiResponses.haltBecauseRequiredParamMissing(name);
         }
 
