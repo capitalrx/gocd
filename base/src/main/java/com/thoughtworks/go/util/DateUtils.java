@@ -15,36 +15,32 @@
  */
 package com.thoughtworks.go.util;
 
-import org.joda.time.DateTime;
-import org.joda.time.DateTimeZone;
-import org.joda.time.format.DateTimeFormatter;
-import org.joda.time.format.ISODateTimeFormat;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.time.*;
+import java.time.format.DateTimeFormatter;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.TimeZone;
 
-import static com.thoughtworks.go.util.ExceptionUtils.bomb;
-
 public class DateUtils {
     public static final TimeZone UTC = TimeZone.getTimeZone("UTC");
-    private static final DateTimeFormatter formatter = ISODateTimeFormat.dateTimeNoMillis();
-    private static final DateTimeFormatter formatterUtc = formatter.withZoneUTC();
+    private static final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX");
+    private static final DateTimeFormatter formatterUtc = formatter.withZone(ZoneOffset.UTC);
     private static final Logger LOGGER = LoggerFactory.getLogger(DateUtils.class);
 
     public static String formatISO8601(Date from) {
-        return formatter.print(from.getTime());
+        return formatter.format(from.toInstant().atZone(ZoneId.systemDefault()));
     }
 
     public static String formatIso8601ForCCTray(Date date) {
         if (date == null) {
             return null;
         }
-        return formatterUtc.print(date.getTime());
+        return formatterUtc.format(date.toInstant());
     }
 
     public static String formatRFC822(Date date) {
@@ -60,15 +56,13 @@ public class DateUtils {
             return new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss ZZZZZ").parse(date.trim());
         } catch (ParseException e) {
             LOGGER.error("{}", e);
-            DateTime dateTime = new DateTime(DateTimeZone.UTC);
-            return dateTime.toDate();
+            return Date.from(Instant.now());
         }
     }
 
     public static Date parseISO8601(String date) {
         try {
-            DateTime dateTime = formatter.parseDateTime(date);
-            return dateTime.toDate();
+            return Date.from(DateTimeFormatter.ISO_OFFSET_DATE_TIME.parse(date, ZonedDateTime::from).toInstant());
         } catch (Exception e) {
             //fall through and try and parse other ISO standard formats
         }
@@ -81,8 +75,7 @@ public class DateUtils {
             return dateFormatFor("yyyy-MM-dd'T'HH:mm:ss").parse(date);
         } catch (ParseException e) {
             LOGGER.error("{}", e);
-            DateTime dateTime = new DateTime(DateTimeZone.UTC);
-            return dateTime.toDate();
+            return Date.from(Instant.now());
         }
     }
 

@@ -62,7 +62,7 @@ enum ImageType {
 
 abstract class BuildDockerImageTask extends DefaultTask {
   @Input abstract Property<ImageType> getImageType()
-  @InputFile abstract RegularFileProperty getArtifactZip()
+  @Optional @InputFile abstract RegularFileProperty getArtifactZip()
   @Input Distro distro
   @Input DistroVersion distroVersion
 
